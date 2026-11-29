@@ -1,0 +1,23 @@
+{
+  "name": "syzma-pro",
+  "productName": "Сызма Pro",
+  "version": "2.0.1",
+  "description": "Пульт самодельного ЧПУ-плоттера: кириллица однолинейным шрифтом, живой почерк, штриховка карандашом, G-код GRBL/Marlin, симулятор",
+  "author": "Саткинбаев Бектурсун",
+  "main": "electron/main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win portable nsis"
+  },
+  "devDependencies": {
+    "electron": "33.2.1",
+    "electron-builder": "25.1.8"
+  },
+  "build": {
+    "appId": "kg.satkinbaev.syzmapro",
+    "productName": "Сызма Pro",
+    "files": ["index.html", "electron/**"],
+    "win": { "target": ["portable", "nsis"] },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true }
+  }
+}
