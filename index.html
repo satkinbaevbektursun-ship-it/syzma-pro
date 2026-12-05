@@ -636,7 +636,7 @@ dialog::backdrop{background:rgba(0,4,6,.7);backdrop-filter:blur(4px)}
             <button class="btn" id="mUp" data-tip="Поднять перо командой из текущих настроек.">▲ Перо</button>
             <button class="btn" id="mDown" data-tip="Опустить перо — проверьте, что оно касается бумаги.">▼ Перо</button>
             <button class="btn" id="mZero" data-tip="Принять текущее положение каретки за ноль X0 Y0 (G92).">⌖ Ноль здесь</button>
-            <button class="btn" id="mHome" data-tip="Поиск нуля по концевикам: $H для GRBL, G28 для Marlin.">⌂ Домой</button>
+            <button class="btn" id="mHome" data-tip="Вернуть каретку в ноль листа X0 Y0 (туда, где нажимали «Ноль здесь»). Перо поднимается.">⌂ Домой</button>
           </div>
           <div class="row">
             <button class="btn primary" id="mSend" data-tip="Отправить G-код построчно с ожиданием «ok» после каждой строки. Комментарии отбрасываются.">▶ Печать</button>
@@ -2702,7 +2702,7 @@ $('#mDown').onclick=()=>manual(penCmds(readParams()).down(1));
 $('#mZero').onclick=()=>manual(['G92 X0 Y0']);
 $('#gpPreset').onclick=()=>{const set=(id,v)=>{const el=$('#'+id);if(el){el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));}};
   set('penCtl','z');set('zUp',2);set('zDown',-2);set('zFeed',1000);set('feed',2000);set('origin','br');toast('Настройки как в GRBL-Plotter: Z +2/−2, подача 2000, ноль справа внизу');};
-$('#mHome').onclick=()=>manual([P_ctrl()==='grbl'?'$H':'G28 X Y']);
+$('#mHome').onclick=()=>manual(['G90',...penCmds(readParams()).up(),'G0 X0 Y0']);   // без концевиков: возврат в рабочий ноль
 const sendManual=()=>{const c=$('#mCmd').value.trim();if(c){manual([c]);$('#mCmd').value='';}};
 $('#mCmdSend').onclick=sendManual;$('#mCmd').addEventListener('keydown',e=>{if(e.key==='Enter')sendManual();});
 
