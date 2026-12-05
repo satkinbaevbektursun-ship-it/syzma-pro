@@ -2646,7 +2646,7 @@ function mUI(){const on=!!MC.port;$('#mPill').textContent=on?(MC.run?'печат
 async function mConnect(){
   if(MC.port){await mDisconnect();return;}
   if(!('serial' in navigator)){toast('USB-порт недоступен здесь: откройте программу в Chrome/Edge или версию для Windows','warn');return;}
-  try{MC.port=await navigator.serial.requestPort();await MC.port.open({baudRate:+val('baud')});MC.writer=MC.port.writable.getWriter();mlog('Порт открыт, '+val('baud')+' бод','ok');mUI();readLoop();}
+  try{MC.port=await navigator.serial.requestPort();await MC.port.open({baudRate:+val('baud')});MC.writer=MC.port.writable.getWriter();mlog('Порт открыт, '+val('baud')+' бод','ok');mUI();readLoop();setTimeout(()=>{if(MC.port&&!MC.run)manual(['$I']);},600);}
   catch(e){MC.port=null;mlog('Не подключено: '+e.message,'err');mUI();}
 }
 async function mDisconnect(){MC.run=false;dropQueue('cancel');try{await MC.reader?.cancel();}catch(e){}try{MC.writer?.releaseLock();}catch(e){}try{await MC.port?.close();}catch(e){}MC.port=null;MC.writer=null;LIVE.x=null;mlog('Порт закрыт');mUI();}
@@ -2655,6 +2655,7 @@ async function readLoop(){const dec=new TextDecoder();try{MC.reader=MC.port.read
 MC.q=[];MC.ackW=[];
 const RX_BUF=127;   // приёмный буфер GRBL/FluidNC (как в GRBL-Plotter, Character-Counting)
 function onMLine(l){if(l[0]==='<'){parseStat(l);return;}
+  if(/FluidNC|Grbl|\[VER:/i.test(l)&&val('ctrl')!=='grbl'){const el=$('#ctrl');el.value='grbl';el.dispatchEvent(new Event('change',{bubbles:true}));mlog('Плата GRBL/FluidNC — контроллер переключён на GRBL','ok');}
   const ack=/^ok\b/i.test(l)||/^error/i.test(l);if(!ack||!MC.run)mlog('← '+l,/^(error|alarm)/i.test(l)?'err':'');
   if(ack){const e=MC.q.shift();if(e)e.res(l);const w=MC.ackW;MC.ackW=[];w.forEach(r=>r());}}
 const inflight=()=>MC.q.reduce((a,e)=>a+e.len,0);
@@ -2667,7 +2668,7 @@ function parseStat(l){const w=/WCO:(-?[\d.]+),(-?[\d.]+)/.exec(l);if(w)LIVE.wco=
   LIVE.x=x;LIVE.y=y;LIVE.t=performance.now();requestFrame();}
 setInterval(()=>{if(MC.port&&MC.writer&&P_ctrl()==='grbl'){try{MC.writer.write(enc.encode('?')).catch(()=>{});}catch(e){}}},250);
 function sendCmd(s,timeout){return new Promise(res=>{const e={len:s.length+1,res};MC.q.push(e);
-  if(timeout)setTimeout(()=>{const i=MC.q.indexOf(e);if(i>=0){MC.q.splice(i,1);res('timeout');}},timeout);
+  if(timeout)setTimeout(()=>{if(MC.q.includes(e)){e.res=()=>{};res('timeout');}},timeout);   // запись остаётся в очереди: поздний ok не собьёт порядок
   MC.writer.write(enc.encode(s+'\n')).catch(err=>{const i=MC.q.indexOf(e);if(i>=0)MC.q.splice(i,1);res('error: '+err.message);});});}
 async function drainQueue(){while(MC.q.length&&MC.port)await waitAck();}
 async function manual(cmds){if(!MC.port||MC.run)return;for(const c of cmds){mlog('→ '+c);const r=await sendCmd(c,20000);if(r!=='ok')mlog('← '+r,/^error|timeout/.test(r)?'err':'');}}
