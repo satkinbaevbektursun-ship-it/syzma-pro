@@ -53,6 +53,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 @keyframes warnPulse{50%{box-shadow:0 0 6px rgba(255,79,122,.3)}}
 .corner-pad{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
 .corner-pad .btn{padding:6px 0}
+.jog-step{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:6px;font-size:12px;opacity:.9}.jog-step label{display:flex;align-items:center;gap:4px;cursor:pointer}
 .top-actions{display:flex;gap:8px}
 .panel{position:relative;background:var(--glass);border:1px solid var(--edge);backdrop-filter:blur(var(--blur,14px)) saturate(140%);-webkit-backdrop-filter:blur(var(--blur,14px)) saturate(140%);
   clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px));min-width:0}
@@ -513,7 +514,7 @@ dialog::backdrop{background:rgba(0,4,6,.7);backdrop-filter:blur(4px)}
       </div>
     </details>
     <input type="hidden" id="appMode" value="art">
-    <div class="credit">Автор: Саткинбаев Бектурсун · v2.0.1</div>
+    <div class="credit">Автор: Саткинбаев Бектурсун · v2.1.0</div>
   </aside>
 
   <main class="stage panel">
@@ -566,10 +567,10 @@ dialog::backdrop{background:rgba(0,4,6,.7);backdrop-filter:blur(4px)}
               <select id="ctrl"><option value="grbl">GRBL 1.1</option><option value="marlin">Marlin 2</option></select></label>
             <label class="field" data-tip="Как поднимается перо: ось Z (шаговый мотор), серво через ШИМ шпинделя (M3 S…), соленоид (M3/M5) или серво Marlin (M280).">Привод пера
               <select id="penCtl"><option value="z">Ось Z</option><option value="servo">Серво · M3 S</option><option value="sol">Соленоид · M3/M5</option><option value="m280">Серво · M280</option></select></label>
-            <label class="field" data-pen="z" data-tip="Высота Z при поднятом пере, мм.">Z поднято, мм<input type="number" id="zUp" value="5" step="0.1"></label>
+            <label class="field" data-pen="z" data-tip="Высота Z при поднятом пере, мм.">Z поднято, мм<input type="number" id="zUp" value="2" step="0.1"></label>
             <label class="field" data-pen="z" data-tip="Высота Z при письме, мм (касание бумаги).">Z письмо, мм<input type="number" id="zDown" value="0" step="0.1"></label>
             <label class="field" data-pen="z" data-tip="Насколько лёгкий нажим поднимает перо. Связано с «Вариацией нажима» живого почерка.">Нажим ±Z, мм<input type="number" id="zVar" value="0.3" step="0.05" min="0"></label>
-            <label class="field" data-pen="z" data-tip="Скорость опускания пера по Z, мм/мин.">Подача Z<input type="number" id="zFeed" value="600" step="50" min="10"></label>
+            <label class="field" data-pen="z" data-tip="Скорость опускания пера по Z, мм/мин.">Подача Z<input type="number" id="zFeed" value="1000" step="50" min="10"></label>
             <label class="field" data-pen="servo m280" data-tip="Значение S (ШИМ или угол) для поднятого пера.">S поднято<input type="number" id="sUp" value="30" step="1"></label>
             <label class="field" data-pen="servo m280" data-tip="Значение S (ШИМ или угол) для опущенного пера.">S письмо<input type="number" id="sDown" value="90" step="1"></label>
             <label class="field" data-pen="servo sol m280" data-tip="Пауза после подъёма или опускания пера, чтобы серво или соленоид успели сработать, секунды.">Пауза пера, с<input type="number" id="delay" value="0.15" step="0.05" min="0"></label>
@@ -577,7 +578,8 @@ dialog::backdrop{background:rgba(0,4,6,.7);backdrop-filter:blur(4px)}
             <label class="field" data-tip="Скорость холостых перемещений (G0). Используется для оценки времени и в симуляторе.">Холостой, мм/мин<input type="number" id="travel" value="6000" step="100" min="10"></label>
             <label class="field" data-tip="Точность координат в G-коде. 2 знака — 0,01 мм, достаточно для пера.">Знаков<select id="dec"><option value="2">0.01 мм</option><option value="3">0.001 мм</option></select></label>
           </div>
-          <label class="chk" data-tip="Ноль станка в левом нижнем углу листа, ось Y вверх (как у большинства плоттеров). Если выключить — ноль слева сверху."><input type="checkbox" id="flipY" checked> Ноль слева внизу, Y вверх</label>
+          <label class="field" data-tip="Угол листа, где стоит ноль станка (куда вы ставите карандаш и жмёте «Ноль здесь»). В GRBL-Plotter был «справа внизу» — рисунок уходит в −X.">Ноль листа<select id="origin"><option value="bl">Слева внизу, Y вверх</option><option value="tl">Слева вверху, Y вниз</option><option value="br">Справа внизу (как GRBL-Plotter)</option><option value="tr">Справа вверху</option></select></label>
+          <button class="btn" type="button" id="gpPreset" data-tip="Поставить настройки, с которыми плоттер работал в GRBL-Plotter: Z +2/−2, подача Z 1000, подача 2000, ноль справа внизу.">⚡ Как в GRBL-Plotter</button>
         </div>
       </details>
     </div>
@@ -609,10 +611,16 @@ dialog::backdrop{background:rgba(0,4,6,.7);backdrop-filter:blur(4px)}
             <label class="field" data-tip="Сколько раз станок обойдёт периметр.">Кругов<input type="number" id="calLoops" value="1" min="1" max="5"></label>
           </div>
           <button class="btn primary" id="calBox" data-tip="Станок с поднятым пером обходит периметр листа (или рисунка) с паузой в каждом углу — убедитесь, что лист лежит точно.">▭ Обвести границы листа (Bounding Box)</button>
-          <div class="corner-pad" data-tip="Подвести каретку с поднятым пером к углу или центру листа.">
-            <button class="btn" data-corner="tl" aria-label="Левый верхний угол">↖</button><button class="btn" data-corner="tc" aria-label="Середина верха">↑</button><button class="btn" data-corner="tr" aria-label="Правый верхний угол">↗</button>
-            <button class="btn" data-corner="ml" aria-label="Середина слева">←</button><button class="btn" data-corner="c" aria-label="Центр листа">⊙</button><button class="btn" data-corner="mr" aria-label="Середина справа">→</button>
-            <button class="btn" data-corner="bl" aria-label="Левый нижний угол">↙</button><button class="btn" data-corner="bc" aria-label="Середина низа">↓</button><button class="btn" data-corner="br" aria-label="Правый нижний угол">↘</button>
+          <div class="corner-pad" data-tip="Ручное движение каретки: один клик — один шаг. Перо поднимается перед движением. ⊙ — вернуться в ноль X0 Y0.">
+            <button class="btn" data-jog="-1,1" aria-label="Влево-вверх">↖</button><button class="btn" data-jog="0,1" aria-label="Вверх">↑</button><button class="btn" data-jog="1,1" aria-label="Вправо-вверх">↗</button>
+            <button class="btn" data-jog="-1,0" aria-label="Влево">←</button><button class="btn" id="jogZero" aria-label="В ноль X0 Y0">⊙</button><button class="btn" data-jog="1,0" aria-label="Вправо">→</button>
+            <button class="btn" data-jog="-1,-1" aria-label="Влево-вниз">↙</button><button class="btn" data-jog="0,-1" aria-label="Вниз">↓</button><button class="btn" data-jog="1,-1" aria-label="Вправо-вниз">↘</button>
+          </div>
+          <div class="jog-step" data-tip="Шаг одного клика по стрелке.">Шаг
+            <label><input type="radio" name="jogStep" value="1"> 1 мм</label><label><input type="radio" name="jogStep" value="10" checked> 10 мм</label><label><input type="radio" name="jogStep" value="50"> 50 мм</label>
+          </div>
+          <div class="jog-step" data-tip="Если стрелка двигает каретку в обратную сторону — отметьте ось.">Наоборот
+            <label><input type="checkbox" id="jogInvX"> X</label><label><input type="checkbox" id="jogInvY"> Y</label>
           </div>
         </div>
       </details>
@@ -621,6 +629,7 @@ dialog::backdrop{background:rgba(0,4,6,.7);backdrop-filter:blur(4px)}
         <div class="sec">
           <div class="row">
             <label class="field" style="flex:1" data-tip="Скорость порта. GRBL 1.1 — 115200, многие Marlin — 115200 или 250000.">Скорость порта<select id="baud"><option>115200</option><option>250000</option><option>57600</option><option>9600</option></select></label>
+            <label class="chk" data-tip="Быстрая отправка для GRBL/FluidNC: программа заранее заполняет буфер платы (127 байт), и каретка едет без остановок между короткими отрезками. Так работает GRBL-Plotter. Выключите, если плата теряет строки."><input type="checkbox" id="fastStream" checked> Быстрый поток (буфер)</label>
             <button class="btn" id="mConnect" style="align-self:flex-end" data-tip="Подключить плоттер по USB через Web Serial (Chrome, Edge или версия для Windows).">⏻ Подключить</button>
           </div>
           <div class="grid2">
@@ -901,7 +910,7 @@ function readParams(){return{
   font:val('font'),live:chk('live'),jitter:num('jitter'),slantVar:num('slantVar'),baseVar:num('baseVar'),sizeVar:num('sizeVar')/100,pressVar:num('pressVar')/100,seed:Math.floor(num('seed')),
   mode:$('input[name=mode]:checked').value,penW:num('penW'),hSpace:Math.max(.2,num('hSpace')),hAngle:num('hAngle'),cross:chk('cross'),hAngle2:num('hAngle2'),outline:chk('outline'),sketch:num('sketch'),
   ctrl:val('ctrl'),pen:val('penCtl'),zUp:num('zUp'),zDown:num('zDown'),zVar:num('zVar'),zFeed:Math.max(1,num('zFeed')),sUp:num('sUp'),sDown:num('sDown'),delay:Math.max(0,num('delay')),
-  feed:Math.max(1,num('feed')),travel:Math.max(1,num('travel')),flipY:chk('flipY'),dec:+val('dec'),showTravel:chk('showTravel'),
+  feed:Math.max(1,num('feed')),travel:Math.max(1,num('travel')),flipY:/b/.test(val('origin')),flipX:/r/.test(val('origin')),dec:+val('dec'),showTravel:chk('showTravel'),
   tiltProb:num('tiltProb')/100,tiltDeg:num('tiltDeg'),lineSlope:num('lineSlope'),fatigue:num('fatigue')/100,fixRate:num('fixRate')/100,fixMode:val('fixMode'),
   nbOn:chk('nbOn'),nbPaper:val('nbPaper'),nbSide:val('nbSide'),nbAuto:chk('nbAuto'),nbStep:num('nbStep'),nbField:num('nbField'),nbTop:num('nbTop'),nbBottom:num('nbBottom'),nbIndent:num('nbIndent'),
   hyph:chk('hyph'),nbDate:chk('nbDate'),nbRule:chk('nbRule'),
@@ -1736,8 +1745,8 @@ function penCmds(P){
 }
 /* ================= ЗОНА СТАНКА (SOFT LIMITS) =================
    Ноль станка — в углу листа плюс смещение листа на столе. Всё в координатах листа (мм). */
-function homeOf(P){return[-P.sheetX,P.flipY?S.page.h+P.sheetY:-P.sheetY];}
-function zoneOf(P){const H=S.page.h,x0=-P.sheetX;return P.flipY?[x0,H+P.sheetY-P.mcH,x0+P.mcW,H+P.sheetY]:[x0,-P.sheetY,x0+P.mcW,P.mcH-P.sheetY];}
+function homeOf(P){return[P.flipX?S.page.w+P.sheetX:-P.sheetX,P.flipY?S.page.h+P.sheetY:-P.sheetY];}
+function zoneOf(P){const H=S.page.h,x0=P.flipX?S.page.w+P.sheetX-P.mcW:-P.sheetX;return P.flipY?[x0,H+P.sheetY-P.mcH,x0+P.mcW,H+P.sheetY]:[x0,-P.sheetY,x0+P.mcW,P.mcH-P.sheetY];}
 function checkLimits(P,strokes){
   const z=zoneOf(P),e=.01,bad=new Path2D();let nBad=0,over=0;
   const out=([x,y])=>{const d=Math.max(z[0]-x,x-z[2],z[1]-y,y-z[3]);if(d>e){if(d>over)over=d;return true;}return false;};
@@ -1754,7 +1763,7 @@ function blockedLines(L){return['; ⛔ G-КОД ЗАБЛОКИРОВАН: рис
 const LIMIT_MSG='Внимание: Рисунок выходит за физические границы станка!';
 function genGcode(strokes,P,note){
   const C=penCmds(P),f=C.f,H=S.page.h,L=[],moves=[];
-  const MX=x=>f(x+P.sheetX),MY=y=>f((P.flipY?H-y:y)+P.sheetY);   // координаты станка = лист + положение листа на столе
+  const MX=x=>f(P.flipX?x-S.page.w-P.sheetX:x+P.sheetX),MY=y=>f((P.flipY?H-y:y)+P.sheetY);   // координаты станка = лист + положение листа на столе
   const penDur=P.pen==='z'?Math.abs(P.zUp-P.zDown)/P.zFeed*60:P.delay;
   const[hx,hy]=homeOf(P);let cx=hx,cy=hy,down=false,lastF=null,drawLen=0,travLen=0,lifts=0;
   // нажим внутри штриха: ось Z — одновременное движение X Y Z; серво GRBL — S в той же строке G1
@@ -1767,7 +1776,7 @@ function genGcode(strokes,P,note){
     moves.push({x0:cx,y0:cy,x1:x,y1:y,down:true,z:0,dur:d/P.feed*60,line:li,p});drawLen+=d;cx=x;cy=y;};
   L.push(`; Сызма Pro — ${C.marlin?'Marlin 2':'GRBL 1.1'} · ${P.mode==='pencil'?'карандаш':'ручка'}`);
   L.push('; Автор программы: Саткинбаев Бектурсун');
-  L.push(`; Лист ${S.page.w}×${S.page.h} мм · штрихов ${strokes.length} · ноль ${P.flipY?'слева внизу':'слева вверху'}${note?' · '+note:''}`);
+  L.push(`; Лист ${S.page.w}×${S.page.h} мм · штрихов ${strokes.length} · ноль ${P.flipX?'справа':'слева'} ${P.flipY?'внизу':'вверху'}${note?' · '+note:''}`);
   L.push(`; Зона станка ${Math.round(P.mcW)}×${Math.round(P.mcH)} мм · лист на столе X${f(P.sheetX)} Y${f(P.sheetY)}`);
   L.push('G21 ; миллиметры');L.push('G90 ; абсолютные координаты');
   penMove(false,1);
@@ -1981,7 +1990,7 @@ function drawBase(){
       if(PLAN.P.showZone||L.danger){c.setLineDash([7*px,5*px]);c.strokeStyle=L.danger?'rgba(255,79,122,.95)':TA(.75);c.lineWidth=px*1.4;c.strokeRect(z[0],z[1],z[2]-z[0],z[3]-z[1]);c.setLineDash([]);}}}
   // ноль станка и оси
   const flip=PLAN?PLAN.P.flipY:true,[hx,hy]=PLAN?homeOf(PLAN.P):[0,flip?ph:0],ax=Math.min(18,pw/6);   // ноль станка (с учётом положения листа)
-  c.strokeStyle='#ffb23e';c.lineWidth=1.5*px;c.beginPath();c.moveTo(hx,hy);c.lineTo(hx+ax,hy);c.moveTo(hx,hy);c.lineTo(hx,flip?hy-ax:hy+ax);c.stroke();
+  c.strokeStyle='#ffb23e';c.lineWidth=1.5*px;c.beginPath();const fx=PLAN&&PLAN.P.flipX?-1:1;c.moveTo(hx,hy);c.lineTo(hx+fx*ax,hy);c.moveTo(hx,hy);c.lineTo(hx,flip?hy-ax:hy+ax);c.stroke();
   c.fillStyle='#ffb23e';c.beginPath();c.arc(hx,hy,2.2*px,0,7);c.fill();
   c.setTransform(DPR,0,0,DPR,0,0);c.font='10px "JetBrains Mono",monospace';c.fillStyle='rgba(111,151,161,.9)';
   const lab=v.scale>1.2?(v.scale>3?10:20):50,oy=flip?ph:0;
@@ -2065,6 +2074,12 @@ function drawFlash(c,now){if(!FLASH)return;if(now>FLASH.until){FLASH=null;return
   for(const p of q){c.fillStyle=FLASH.bad?'#ff4f7a':'#ffb23e';c.beginPath();c.arc(p[0],p[1],4,0,7);c.fill();}requestFrame();}
 function drawOver(){
   const c=cO;clear(c);drawEditLive(c);drawArea(c);drawFlash(c,performance.now());
+  if(LIVE.x!=null&&MC.port&&performance.now()-LIVE.t<2000){
+    const P=PLAN?PLAN.P:readParams(),W=S.page.w,H=S.page.h,sx=P.flipX?LIVE.x+W+P.sheetX:LIVE.x-P.sheetX,sy0=LIVE.y-P.sheetY,sy=P.flipY?H-sy0:sy0,[px,py]=toScr([sx,sy]),ox=0,oy=0;
+    c.setTransform(DPR,0,0,DPR,0,0);c.strokeStyle='#ff4d6d';c.lineWidth=2;
+    c.beginPath();c.arc(px,py,7,0,7);c.stroke();c.beginPath();c.moveTo(px-12,py);c.lineTo(px+12,py);c.moveTo(px,py-12);c.lineTo(px,py+12);c.stroke();
+    c.fillStyle='#ff4d6d';c.font='11px "JetBrains Mono",monospace';c.textAlign='left';c.fillText(`КАРЕТКА ${(LIVE.x-ox).toFixed(1)}, ${(LIVE.y-oy).toFixed(1)}`,px+10,py-10);
+  }
   if(!simActive()){zf=0;curPress=0;return;}
   ED.hover=null;
   const n=PLAN.moves.length;if(!n)return;
@@ -2634,35 +2649,59 @@ async function mConnect(){
   try{MC.port=await navigator.serial.requestPort();await MC.port.open({baudRate:+val('baud')});MC.writer=MC.port.writable.getWriter();mlog('Порт открыт, '+val('baud')+' бод','ok');mUI();readLoop();}
   catch(e){MC.port=null;mlog('Не подключено: '+e.message,'err');mUI();}
 }
-async function mDisconnect(){MC.run=false;if(MC.wait){MC.wait('cancel');MC.wait=null;}try{await MC.reader?.cancel();}catch(e){}try{MC.writer?.releaseLock();}catch(e){}try{await MC.port?.close();}catch(e){}MC.port=null;MC.writer=null;mlog('Порт закрыт');mUI();}
+async function mDisconnect(){MC.run=false;dropQueue('cancel');try{await MC.reader?.cancel();}catch(e){}try{MC.writer?.releaseLock();}catch(e){}try{await MC.port?.close();}catch(e){}MC.port=null;MC.writer=null;LIVE.x=null;mlog('Порт закрыт');mUI();}
 async function readLoop(){const dec=new TextDecoder();try{MC.reader=MC.port.readable.getReader();for(;;){const{value,done}=await MC.reader.read();if(done)break;MC.buf+=dec.decode(value,{stream:true});let i;while((i=MC.buf.indexOf('\n'))>=0){const l=MC.buf.slice(0,i).trim();MC.buf=MC.buf.slice(i+1);if(l)onMLine(l);}}}catch(e){if(MC.port)mlog('Чтение прервано: '+e.message,'err');}finally{try{MC.reader.releaseLock();}catch(e){}}}
-function onMLine(l){const ack=/^ok\b/i.test(l)||/^error/i.test(l);if(!ack||!MC.run)mlog('← '+l,/^(error|alarm)/i.test(l)?'err':'');if(ack&&MC.wait){const r=MC.wait;MC.wait=null;r(l);}}
-function sendCmd(s,timeout){return new Promise(res=>{MC.wait=res;if(timeout)setTimeout(()=>{if(MC.wait===res){MC.wait=null;res('timeout');}},timeout);MC.writer.write(enc.encode(s+'\n')).catch(e=>{MC.wait=null;res('error: '+e.message);});});}
+// Очередь команд: каждая отправленная строка ждёт свой ok/error (GRBL отвечает строго по порядку)
+MC.q=[];MC.ackW=[];
+const RX_BUF=127;   // приёмный буфер GRBL/FluidNC (как в GRBL-Plotter, Character-Counting)
+function onMLine(l){if(l[0]==='<'){parseStat(l);return;}
+  const ack=/^ok\b/i.test(l)||/^error/i.test(l);if(!ack||!MC.run)mlog('← '+l,/^(error|alarm)/i.test(l)?'err':'');
+  if(ack){const e=MC.q.shift();if(e)e.res(l);const w=MC.ackW;MC.ackW=[];w.forEach(r=>r());}}
+const inflight=()=>MC.q.reduce((a,e)=>a+e.len,0);
+const waitAck=()=>new Promise(r=>MC.ackW.push(r));
+function dropQueue(why){const q=MC.q;MC.q=[];q.forEach(e=>e.res(why));const w=MC.ackW;MC.ackW=[];w.forEach(r=>r());}
+// Живая позиция каретки: GRBL/FluidNC отвечает на «?» строкой <Idle|WPos:x,y,z|...> или <Idle|MPos:...|WCO:...>
+const LIVE={x:null,y:null,t:0,wco:[0,0]};
+function parseStat(l){const w=/WCO:(-?[\d.]+),(-?[\d.]+)/.exec(l);if(w)LIVE.wco=[+w[1],+w[2]];
+  let m=/WPos:(-?[\d.]+),(-?[\d.]+)/.exec(l),x,y;if(m){x=+m[1];y=+m[2];}else{m=/MPos:(-?[\d.]+),(-?[\d.]+)/.exec(l);if(!m)return;x=m[1]-LIVE.wco[0];y=m[2]-LIVE.wco[1];}
+  LIVE.x=x;LIVE.y=y;LIVE.t=performance.now();requestFrame();}
+setInterval(()=>{if(MC.port&&MC.writer&&P_ctrl()==='grbl'){try{MC.writer.write(enc.encode('?')).catch(()=>{});}catch(e){}}},250);
+function sendCmd(s,timeout){return new Promise(res=>{const e={len:s.length+1,res};MC.q.push(e);
+  if(timeout)setTimeout(()=>{const i=MC.q.indexOf(e);if(i>=0){MC.q.splice(i,1);res('timeout');}},timeout);
+  MC.writer.write(enc.encode(s+'\n')).catch(err=>{const i=MC.q.indexOf(e);if(i>=0)MC.q.splice(i,1);res('error: '+err.message);});});}
+async function drainQueue(){while(MC.q.length&&MC.port)await waitAck();}
 async function manual(cmds){if(!MC.port||MC.run)return;for(const c of cmds){mlog('→ '+c);const r=await sendCmd(c,20000);if(r!=='ok')mlog('← '+r,/^error|timeout/.test(r)?'err':'');}}
 async function mStream(lines,label){
   if(!MC.port){toast('Сначала подключите станок','warn');return;}if(MC.run)return;
   const own=!Array.isArray(lines);if(own){if(!guard())return;lines=PLAN.lines;}
   const list=[];lines.forEach((l,i)=>{const c=l.replace(/;.*$/,'').replace(/\(.*?\)/g,'').trim();if(c)list.push([c,i]);});
   const pagesTotal=list.filter(([c])=>/^M0\b/i.test(c)).length+1;let pageNo=0;
-  MC.run=true;MC.pause=false;mUI();mlog(`▶ ${label||'Отправка'}: ${list.length} команд`,'ok');const t0=performance.now();
+  const fast=P_ctrl()==='grbl'&&chk('fastStream');
+  MC.run=true;MC.pause=false;mUI();mlog(`▶ ${label||'Отправка'}: ${list.length} команд${fast?' · быстрый поток (буфер '+RX_BUF+' байт)':''}`,'ok');const t0=performance.now();
   for(let k=0;k<list.length;k++){if(!MC.run)break;while(MC.pause&&MC.run)await sleep(120);if(!MC.run)break;
     const[c,i]=list[k];
     if(/^M0\b/i.test(c)){   // авто-пауза: ждём окончания движения, перо уже поднято, показываем окно смены листа
-      await sendCmd(P_ctrl()==='grbl'?'G4 P0.01':'M400');pageNo++;mlog(`⏸ Страница ${pageNo} напечатана — ждём смену листа`,'ok');
+      await drainQueue();await sendCmd(P_ctrl()==='grbl'?'G4 P0.01':'M400');pageNo++;mlog(`⏸ Страница ${pageNo} напечатана — ждём смену листа`,'ok');
       const go=await pageBreak(pageNo,pagesTotal);if(!go){mlog('■ Печать остановлена пользователем','err');MC.run=false;break;}mlog(`▶ Печать страницы ${pageNo+1}`,'ok');continue;}
-    const r=await sendCmd(c);if(/^error/i.test(r))mlog(`✕ строка ${i+1}: ${c} → ${r}`,'err');
+    if(fast){   // Character-Counting: держим буфер платы заполненным, не ждём ok на каждую строку
+      while(MC.run&&inflight()+c.length+1>RX_BUF)await waitAck();if(!MC.run)break;
+      sendCmd(c).then(r=>{if(/^error/i.test(r))mlog(`✕ строка ${i+1}: ${c} → ${r}`,'err');});}
+    else{const r=await sendCmd(c);if(/^error/i.test(r))mlog(`✕ строка ${i+1}: ${c} → ${r}`,'err');}
     if(k%4===0||k===list.length-1){if(own)setCurLine(i);$('#mProg').style.width=((k+1)/list.length*100)+'%';$('#mStat').textContent=`${k+1} / ${list.length} · ${fmtTime((performance.now()-t0)/1000)}`;}}
+  if(MC.run)await drainQueue();
   mlog(MC.run?`■ Готово за ${fmtTime((performance.now()-t0)/1000)}`:'■ Отправка прервана',MC.run?'ok':'err');MC.run=false;mUI();
 }
 $('#mConnect').onclick=mConnect;$('#mSend').onclick=()=>mStream();
 $('#mSendAll').onclick=()=>{const L=allPagesGcode();if(L)mStream(L,'Все страницы конспекта');};
 $('#mPause').onclick=async()=>{if(!MC.run)return;MC.pause=!MC.pause;if(P_ctrl()==='grbl')await MC.writer.write(enc.encode(MC.pause?'!':'~'));$('#mPause').textContent=MC.pause?'▶':'⏸';mlog(MC.pause?'Пауза':'Продолжение');};
-$('#mStop').onclick=async()=>{const was=MC.run;MC.run=false;MC.pause=false;$('#mPause').textContent='⏸';if(MC.wait){MC.wait('cancel');MC.wait=null;}if(!MC.port)return;
+$('#mStop').onclick=async()=>{const was=MC.run;MC.run=false;MC.pause=false;$('#mPause').textContent='⏸';dropQueue('cancel');if(!MC.port)return;
   try{await MC.writer.write(enc.encode(P_ctrl()==='grbl'?'\x18':'M410\n'));}catch(e){}mlog(was?'Аварийный стоп отправлен':'Стоп отправлен','err');mUI();};
 const P_ctrl=()=>val('ctrl');
 $('#mUp').onclick=()=>manual(penCmds(readParams()).up());
 $('#mDown').onclick=()=>manual(penCmds(readParams()).down(1));
 $('#mZero').onclick=()=>manual(['G92 X0 Y0']);
+$('#gpPreset').onclick=()=>{const set=(id,v)=>{const el=$('#'+id);if(el){el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));}};
+  set('penCtl','z');set('zUp',2);set('zDown',-2);set('zFeed',1000);set('feed',2000);set('origin','br');toast('Настройки как в GRBL-Plotter: Z +2/−2, подача 2000, ноль справа внизу');};
 $('#mHome').onclick=()=>manual([P_ctrl()==='grbl'?'$H':'G28 X Y']);
 const sendManual=()=>{const c=$('#mCmd').value.trim();if(c){manual([c]);$('#mCmd').value='';}};
 $('#mCmdSend').onclick=sendManual;$('#mCmd').addEventListener('keydown',e=>{if(e.key==='Enter')sendManual();});
@@ -2706,7 +2745,7 @@ $('#frameQuick').addEventListener('change',e=>{$('#gostOn').checked=e.target.che
 /* ================= КАЛИБРОВКА ЛИСТА ================= */
 $('#calFmt').addEventListener('change',e=>{const v=e.target.value;if(!v)return;const[w,h]=v.split('x').map(Number);S.page={w,h};S.nbPage=0;syncPageSel();e.target.value='';fit();scheduleRebuild();toast(`Лист ${w}×${h} мм`);});
 function calRect(){if(val('calWhat')==='art'&&PLAN&&PLAN.strokes.length){const b=bboxOf(PLAN.strokes);if(b)return b;}return[0,0,S.page.w,S.page.h];}
-function calMoveLines(P,pts,title,loops){const C=penCmds(P),f=C.f,H=S.page.h,MX=x=>f(x+P.sheetX),MY=y=>f((P.flipY?H-y:y)+P.sheetY);
+function calMoveLines(P,pts,title,loops){const C=penCmds(P),f=C.f,H=S.page.h,MX=x=>f(P.flipX?x-S.page.w-P.sheetX:x+P.sheetX),MY=y=>f((P.flipY?H-y:y)+P.sheetY);
   const dw=P.ctrl==='marlin'?'G4 P500':'G4 P0.5',L=[`; Сызма Pro — ${title}`,'; перо поднято на всём пути','G21','G90',...C.up()];
   for(let k=0;k<loops;k++)for(const q of pts){L.push(`G0 X${MX(q[0])} Y${MY(q[1])}`);if(pts.length>1)L.push(dw);}
   return L;}
@@ -2718,12 +2757,17 @@ $('#calBox').onclick=async()=>{const P=readParams(),r=calRect(),pts=[[r[0],r[1]]
   L.push('G0 X0 Y0 ; домой');
   if(MC.port&&!MC.run){mStream(L,'Обвод границ');}
   else{const okc=await copyText(L.join('\n'));toast(MC.run?'Станок занят печатью':`Станок не подключён — G-код обвода (${L.length} строк) ${okc?'скопирован':'готов'}. Каретка обойдёт углы с поднятым пером.`,MC.run?'warn':'');}};
-$$('[data-corner]').forEach(b=>b.addEventListener('click',()=>{const P=readParams(),W=S.page.w,H=S.page.h,k=b.dataset.corner;
-  const x=k.includes('l')?0:k.includes('r')?W:W/2,y=k[0]==='t'?0:k[0]==='b'?H:H/2,pt=[x,y];
-  FLASH={r:[x-1.5,y-1.5,x+1.5,y+1.5],until:performance.now()+1800,bad:!calInZone(P,[pt])};requestFrame();
-  if(FLASH.bad){toast(LIMIT_MSG,'warn');return;}
-  const L=calMoveLines(P,[pt],'подвод к точке листа',1).slice(4);
+// Ручное движение: один клик — один шаг по направлению на экране
+function jogLines(P,dx,dy){const st=+(document.querySelector('input[name=jogStep]:checked')?.value||10),C=penCmds(P),f=C.f;
+  let mx=dx*st,my=dy*st;                   // экран: вправо = +X листа, вверх = вверх на листе
+  if(!P.flipY)my=-my;                      // ноль сверху, Y вниз — «вверх» на экране это −Y станка
+  if(chk('jogInvX'))mx=-mx;if(chk('jogInvY'))my=-my;
+  const F=Math.round(Math.min(P.travel,3000)),up=C.up(),ax=(mx?` X${f(mx)}`:'')+(my?` Y${f(my)}`:'');
+  return P.pen==='z'?['G90',...up,C.marlin?`G91`:null,C.marlin?`G0${ax} F${F}`:`$J=G91${ax} F${F}`,C.marlin?'G90':null].filter(Boolean)
+                    :[...up,C.marlin?'G91':null,C.marlin?`G0${ax} F${F}`:`$J=G91${ax} F${F}`,C.marlin?'G90':null].filter(Boolean);}
+$$('[data-jog]').forEach(b=>b.addEventListener('click',()=>{const[dx,dy]=b.dataset.jog.split(',').map(Number),L=jogLines(readParams(),dx,dy);
   if(MC.port)manual(L);else toast(`Станок не подключён. Команда: ${L.join(' · ')}`);}));
+$('#jogZero').onclick=()=>{const P=readParams(),L=['G90',...penCmds(P).up(),'G0 X0 Y0'];if(MC.port)manual(L);else toast(`Станок не подключён. Команда: ${L.join(' · ')}`);};
 
 /* ================= ОКНО СМЕНЫ ЛИСТА ================= */
 function pageBreak(n,total){return new Promise(res=>{const d=$('#pageDlg');
