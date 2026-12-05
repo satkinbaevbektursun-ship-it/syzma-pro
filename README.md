@@ -11,6 +11,10 @@
 
 Автор: Саткинбаев Бектурсун
 
+## Скачать для Windows
+
+**[⬇ Скачать Syzma-Pro.exe](https://github.com/satkinbaevbektursun-ship-it/syzma-pro/releases/latest/download/Syzma-Pro.exe)** — портативная версия, установка не нужна. Собирается автоматически после каждого обновления.
+
 ## Запуск
 
 ### Вариант 1 — без установки (браузер)

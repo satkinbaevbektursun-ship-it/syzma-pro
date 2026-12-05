@@ -1,0 +1,41 @@
+# Сборка «Сызма Pro» для Windows: после каждого обновления на GitHub
+# собирается портативный exe и выкладывается в Releases.
+# Постоянная ссылка: /releases/latest/download/Syzma-Pro.exe
+name: Сборка exe для Windows
+
+on:
+  push:
+    branches: [main]
+    paths: ['index.html', 'electron/**', 'package.json', '.github/workflows/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Установка зависимостей
+        run: npm install --no-audit --no-fund
+      - name: Сборка portable exe
+        run: npx electron-builder --win portable --publish never "-c.portable.artifactName=Syzma-Pro.exe"
+      - name: Версия
+        id: ver
+        shell: bash
+        run: echo "v=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Выложить в Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.ver.outputs.v }}
+          name: Сызма Pro ${{ steps.ver.outputs.v }}
+          make_latest: true
+          files: dist/Syzma-Pro.exe
+          body: |
+            Сызма Pro для Windows — портативная версия, установка не нужна.
+            Скачайте Syzma-Pro.exe и запустите двойным щелчком.
+            Если Windows покажет «Windows защитила ваш компьютер» — нажмите «Подробнее» → «Выполнить в любом случае».
