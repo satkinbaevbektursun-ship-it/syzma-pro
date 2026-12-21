@@ -239,6 +239,10 @@ kbd{display:inline-block;min-width:18px;padding:1px 5px;font:600 10.5px/16px var
 .toast{background:rgba(var(--panel-rgb),.96);border:1px solid var(--teal);padding:9px 14px;font-size:13px;box-shadow:0 0 20px rgba(var(--acc2-rgb),.25)}
 .toast.warn{border-color:var(--amber)}
 /* dialog */
+.zm-info{grid-column:1/-1;font:11px/1.5 var(--f-mono);color:var(--dim,#8fb3ba);min-height:0}
+.zm-info:empty{display:none}.zm-info b{color:var(--holo)}.zm-info .bad{color:#ff5c7a}.zm-info .ok{color:var(--teal)}
+.zm-stats{font:12px/1.7 var(--f-mono);background:rgba(0,0,0,.25);border:1px solid var(--edge,#1d4a52);padding:8px 10px;margin:8px 0;text-align:left}
+.zm-stats .bad{color:#ff5c7a}.zm-stats .ok{color:var(--teal)}
 dialog.dlg{background:rgba(var(--panel-rgb),.97);color:var(--text);border:1px solid var(--edge-hi);padding:16px;width:min(720px,94vw);max-height:92vh;overflow:auto;box-shadow:0 0 40px rgba(var(--acc-rgb),.2)}
 dialog::backdrop{background:rgba(0,4,6,.7);backdrop-filter:blur(4px)}
 .dlg-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
@@ -514,7 +518,7 @@ dialog::backdrop{background:rgba(0,4,6,.7);backdrop-filter:blur(4px)}
       </div>
     </details>
     <input type="hidden" id="appMode" value="art">
-    <div class="credit">Автор: Саткинбаев Бектурсун · v2.1.0</div>
+    <div class="credit">Автор: Саткинбаев Бектурсун · v2.2.0</div>
   </aside>
 
   <main class="stage panel">
@@ -571,6 +575,9 @@ dialog::backdrop{background:rgba(0,4,6,.7);backdrop-filter:blur(4px)}
             <label class="field" data-pen="z" data-tip="Высота Z при письме, мм (касание бумаги).">Z письмо, мм<input type="number" id="zDown" value="0" step="0.1"></label>
             <label class="field" data-pen="z" data-tip="Насколько лёгкий нажим поднимает перо. Связано с «Вариацией нажима» живого почерка.">Нажим ±Z, мм<input type="number" id="zVar" value="0.3" step="0.05" min="0"></label>
             <label class="field" data-pen="z" data-tip="Скорость опускания пера по Z, мм/мин.">Подача Z<input type="number" id="zFeed" value="1000" step="50" min="10"></label>
+            <label class="field" data-pen="z" data-tip="Если ось Z станка перевёрнута (плюс идёт вниз), включите зеркало: все Z в G-коде отразятся «верх ↔ низ». A — просто смена знака (Z → −Z). B — отражение относительно плоскости Z_ref (Z → 2·Z_ref − Z). Поля «Z поднято» и «Z письмо» оставляйте как обычно: подъём выше касания.">Зеркало Z (верх ↔ низ)<select id="zMirror"><option value="off">Выкл.</option><option value="a">A · смена знака Z → −Z</option><option value="b">B · зеркало от Z_ref</option></select></label>
+            <label class="field" data-pen="z" id="zRefWrap" data-tip="Плоскость отражения для режима B: Z_new = 2·Z_ref − Z. Обычно это Z касания бумаги — тогда касание не меняется, а подъём уходит в другую сторону на ту же высоту.">Z_ref, мм<input type="number" id="zRef" value="0" step="0.1"></label>
+            <div class="zm-info" id="zMirrorInfo" data-pen="z" aria-live="polite"></div>
             <label class="field" data-pen="servo m280" data-tip="Значение S (ШИМ или угол) для поднятого пера.">S поднято<input type="number" id="sUp" value="30" step="1"></label>
             <label class="field" data-pen="servo m280" data-tip="Значение S (ШИМ или угол) для опущенного пера.">S письмо<input type="number" id="sDown" value="90" step="1"></label>
             <label class="field" data-pen="servo sol m280" data-tip="Пауза после подъёма или опускания пера, чтобы серво или соленоид успели сработать, секунды.">Пауза пера, с<input type="number" id="delay" value="0.15" step="0.05" min="0"></label>
@@ -586,6 +593,8 @@ dialog::backdrop{background:rgba(0,4,6,.7);backdrop-filter:blur(4px)}
     <div class="codehead"><b>ПРЕДПРОСМОТР</b><span id="codeInfo">—</span>
       <button class="btn" id="btnCopy" data-tip="Скопировать весь G-код в буфер обмена.">⧉ Копировать</button>
       <button class="btn" id="btnSave" data-tip="Сохранить файл .gcode (в версии для Windows и в обычном браузере).">⤓ .gcode</button>
+      <button class="btn" id="btnZFile" data-tip="Постпроцессор: открыть готовый G-код (например, из GRBL-Plotter), отразить ось Z по выбранному режиму «Зеркало Z», проверить и сохранить или отправить на станок.">⇅ Z в файле</button>
+      <input type="file" id="zFileIn" accept=".nc,.gcode,.ngc,.tap,.txt,.cnc" hidden>
     </div>
     <div class="code" id="code" tabindex="0" aria-label="G-код"><div id="codeSpacer"><div id="codeView"></div></div></div>
     <label class="chk" data-tip="Во время симуляции и отправки прокручивать код к текущей строке. Щелчок по строке перематывает симуляцию к ней."><input type="checkbox" id="follow" checked> Следить за текущей строкой</label>
@@ -670,6 +679,24 @@ dialog::backdrop{background:rgba(0,4,6,.7);backdrop-filter:blur(4px)}
   <h3 id="pageDlgTitle" style="margin:10px 0 6px;font:700 18px var(--f-ui);color:#eafcff">Страница 1 напечатана</h3>
   <p id="pageDlgText" style="margin:0 0 16px;color:#b4d9e0">Вставьте или перелистните следующий лист и нажмите «Продолжить печать». Перо поднято, каретка в нуле.</p>
   <div class="row" style="justify-content:center"><button class="btn primary" id="pageGo">▶ Продолжить печать</button><button class="btn warn" id="pageStop">■ Остановить</button></div>
+</dialog>
+
+<dialog id="zmDlg" class="dlg" style="width:min(520px,94vw)">
+  <div class="dlg-head"><b id="zmDlgTitle">Проверка оси Z перед запуском</b></div>
+  <div class="zm-stats" id="zmDlgStats"></div>
+  <p style="margin:6px 0 12px;color:#b4d9e0;font-size:13px;line-height:1.5">Ось Z отражена «верх ↔ низ». Перед печатью <b>сделайте тестовый проход над столом</b>: выньте перо (или поднимите лист), запустите и проверьте, что на холостых переходах каретка уходит <b>вверх</b>, а не вниз. Держите руку у кнопки «Стоп».</p>
+  <div class="row" style="justify-content:flex-end;gap:8px"><button class="btn warn" id="zmStop">Отмена</button><button class="btn primary" id="zmGo">▶ Проверил, запустить</button></div>
+</dialog>
+
+<dialog id="zfDlg" class="dlg" style="width:min(560px,94vw)">
+  <div class="dlg-head"><b>Зеркало Z в файле G-кода</b><button class="btn sq" id="zfClose" aria-label="Закрыть">✕</button></div>
+  <p id="zfName" style="margin:0 0 8px;color:#b4d9e0;font-size:13px"></p>
+  <div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end">
+    <label class="field">Режим<select id="zfMode"><option value="a">A · смена знака Z → −Z</option><option value="b">B · зеркало от Z_ref</option><option value="off">Без изменений (только проверка)</option></select></label>
+    <label class="field" id="zfRefWrap">Z_ref, мм<input type="number" id="zfRef" value="0" step="0.1"></label>
+  </div>
+  <div class="zm-stats" id="zfBefore"></div><div class="zm-stats" id="zfAfter"></div>
+  <div class="row" style="justify-content:flex-end;gap:8px;flex-wrap:wrap"><button class="btn" id="zfSave">⤓ Сохранить .nc</button><button class="btn primary" id="zfSend">▶ Отправить на станок</button></div>
 </dialog>
 
 <dialog id="keysDlg" class="dlg">
@@ -909,7 +936,7 @@ function readParams(){return{
   text:$('#text').value,size:Math.max(.5,num('size')),tracking:num('tracking'),leading:num('leading'),textW:num('textW'),
   font:val('font'),live:chk('live'),jitter:num('jitter'),slantVar:num('slantVar'),baseVar:num('baseVar'),sizeVar:num('sizeVar')/100,pressVar:num('pressVar')/100,seed:Math.floor(num('seed')),
   mode:$('input[name=mode]:checked').value,penW:num('penW'),hSpace:Math.max(.2,num('hSpace')),hAngle:num('hAngle'),cross:chk('cross'),hAngle2:num('hAngle2'),outline:chk('outline'),sketch:num('sketch'),
-  ctrl:val('ctrl'),pen:val('penCtl'),zUp:num('zUp'),zDown:num('zDown'),zVar:num('zVar'),zFeed:Math.max(1,num('zFeed')),sUp:num('sUp'),sDown:num('sDown'),delay:Math.max(0,num('delay')),
+  ctrl:val('ctrl'),pen:val('penCtl'),zUp:num('zUp'),zDown:num('zDown'),zMirror:val('zMirror')||'off',zRef:num('zRef'),zVar:num('zVar'),zFeed:Math.max(1,num('zFeed')),sUp:num('sUp'),sDown:num('sDown'),delay:Math.max(0,num('delay')),
   feed:Math.max(1,num('feed')),travel:Math.max(1,num('travel')),flipY:/b/.test(val('origin')),flipX:/r/.test(val('origin')),dec:+val('dec'),showTravel:chk('showTravel'),
   tiltProb:num('tiltProb')/100,tiltDeg:num('tiltDeg'),lineSlope:num('lineSlope'),fatigue:num('fatigue')/100,fixRate:num('fixRate')/100,fixMode:val('fixMode'),
   nbOn:chk('nbOn'),nbPaper:val('nbPaper'),nbSide:val('nbSide'),nbAuto:chk('nbAuto'),nbStep:num('nbStep'),nbField:num('nbField'),nbTop:num('nbTop'),nbBottom:num('nbBottom'),nbIndent:num('nbIndent'),
@@ -1731,14 +1758,15 @@ function penCmds(P){
   const f=v=>{let s=v.toFixed(P.dec);if(s.includes('.'))s=s.replace(/0+$/,'').replace(/\.$/,'');return s==='-0'?'0':s;};
   const dwell=sec=>sec>0?[marlin?`G4 P${Math.round(sec*1000)}`:`G4 P${f(sec)}`]:[];  // GRBL: P в секундах, Marlin: P в мс
   const pv=Math.max(P.pressVar,.001);
-  return{f,marlin,
-    up(){switch(P.pen){case'z':return[`G0 Z${f(P.zUp)}`];case'servo':return[`M3 S${Math.round(P.sUp)}`,...dwell(P.delay)];case'sol':return['M5',...dwell(P.delay)];default:return[`M280 P0 S${Math.round(P.sUp)}`,...dwell(P.delay)];}},
+  const zm=v=>mirrorZValue(v,P.pen==='z'?P.zMirror:'off',P.zRef);   // зеркало Z «верх ↔ низ»
+  return{f,marlin,zm,
+    up(){switch(P.pen){case'z':return[`G0 Z${f(zm(P.zUp))}`];case'servo':return[`M3 S${Math.round(P.sUp)}`,...dwell(P.delay)];case'sol':return['M5',...dwell(P.delay)];default:return[`M280 P0 S${Math.round(P.sUp)}`,...dwell(P.delay)];}},
     // k: 0 — сильный нажим, 1 — самый лёгкий. abs=true — нажим задан напрямую (тоновая штриховка)
     kOf(p,abs){return Math.min(1,Math.max(0,abs?1-p:(1-p)/pv));},
     zOf(p,abs){return P.zDown+P.zVar*this.kOf(p,abs);},
     sOf(p,abs){return Math.round(P.sDown+(P.sUp-P.sDown)*(abs?.4:.25)*this.kOf(p,abs));},
     down(p,abs){
-      switch(P.pen){case'z':return[`G1 Z${f(this.zOf(p,abs))} F${Math.round(P.zFeed)}`];
+      switch(P.pen){case'z':return[`G1 Z${f(zm(this.zOf(p,abs)))} F${Math.round(P.zFeed)}`];
         case'servo':return[`M3 S${this.sOf(p,abs)}`,...dwell(P.delay)];
         case'sol':return['M3 S1000',...dwell(P.delay)];
         default:return[`M280 P0 S${this.sOf(p,abs)}`,...dwell(P.delay)];}}};
@@ -1761,6 +1789,67 @@ function blockedLines(L){return['; ⛔ G-КОД ЗАБЛОКИРОВАН: рис
   `; Вне зоны ${Math.round(L.zone[2]-L.zone[0])}×${Math.round(L.zone[3]-L.zone[1])} мм: штрихов ${L.nBad}${L.sheetOut?', лист тоже выходит за зону':''}, до ${L.over.toFixed(1)} мм`,
   '; Уменьшите рисунок, сдвиньте лист на столе или увеличьте «Максимальную зону ЧПУ».'];}
 const LIMIT_MSG='Внимание: Рисунок выходит за физические границы станка!';
+/* ================= ЗЕРКАЛО ОСИ Z («верх ↔ низ») =================
+   Режим A: Z → −Z. Режим B: Z → 2·Z_ref − Z (отражение относительно плоскости Z_ref).
+   В относительных координатах (G91, $J=G91) зеркалится только смещение: ΔZ → −ΔZ — одинаково в A и B. */
+function mirrorZValue(v,mode,zref){return mode==='a'?-v:mode==='b'?2*(+zref||0)-v:v;}
+const ZWORD=/([Zz])\s*([+-]?(?:\d+\.?\d*|\.\d+))/g;
+function splitComment(line){   // код и комментарий отдельно: ; …  и ( … )
+  let code='',rest='',i=0,depth=0;for(;i<line.length;i++){const c=line[i];
+    if(!depth&&c===';'){rest=line.slice(i);break;}if(c==='(')depth++;if(depth){rest+=c;if(c===')')depth--;continue;}code+=c;}
+  return[code,rest];}
+function fmtZ(v,dec){let t=(+v).toFixed(dec);if(t.includes('.'))t=t.replace(/0+$/,'').replace(/\.$/,'');return t==='-0'?'0':t;}
+// Постпроцессор: отразить все Z в готовом G-коде (G0/G1/G2/G3, G92, $J), подача F и всё остальное не меняются
+function mirrorZGcode(lines,mode,zref,dec){
+  if(mode==='off')return{lines:lines.slice(),changed:0};
+  let rel=false,changed=0;const out=[];
+  for(const line of lines){const[code,cmt]=splitComment(line);const u=code.toUpperCase();
+    const jog=/^\s*\$J\s*=/.test(u),jogRel=jog&&/G91/.test(u);
+    if(!jog){if(/G91(?!\.)/.test(u))rel=true;if(/G90(?!\.)/.test(u))rel=false;}
+    const isRel=jog?jogRel:rel,isG92=/G92(?!\.)/.test(u),isComp=/G4[0-3]|G49/.test(u);
+    const nc=code.replace(ZWORD,(m,z,num)=>{if(isComp)return m;const v=+num;changed++;
+      const nv=(isRel&&!isG92)?-v:mirrorZValue(v,mode,zref);
+      const d=Math.max(dec??3,(num.split('.')[1]||'').length);return z+fmtZ(nv,Math.min(d,4));});
+    out.push(nc+cmt);}
+  return{lines:out,changed};}
+// Статистика Z для проверки перед запуском. up=+1 — «вверх» это +Z, up=−1 — ось зеркальная (вверх это −Z)
+function zStats(lines,up){
+  let rel=false,z=null,min=Infinity,max=-Infinity,nZ=0,motion='rapid';const rapidZ=new Map(),drawH=[];let unsafe=0,firstUnsafe=-1;
+  const moves=[];
+  lines.forEach((line,i)=>{const[code]=splitComment(line);const u=code.toUpperCase().trim();if(!u)return;
+    const jog=/^\$J\s*=/.test(u);if(!jog){if(/G91(?!\.)/.test(u))rel=true;if(/G90(?!\.)/.test(u))rel=false;}
+    const isRel=jog?/G91/.test(u):rel;
+    const zm=/Z\s*([+-]?(?:\d+\.?\d*|\.\d+))/.exec(u);
+    if(zm&&!/G92(?!\.)/.test(u)){const v=+zm[1];z=isRel&&z!=null?z+v:(isRel?v:v);nZ++;if(z<min)min=z;if(z>max)max=z;}
+    if(/G92(?!\.)/.test(u)&&zm)z=+zm[1];
+    const xy=/[XY]\s*[+-]?[\d.]/.test(u),g0=/(^|[^\d.])G0*0(?![\d.])/.test(u),g1=/(^|[^\d.])G0*[123](?![\d.])/.test(u);
+    if(!jog){if(g0&&!g1)motion='rapid';else if(g1)motion='feed';}   // модальная команда движения
+    if(xy&&z!=null&&!/G92|G28|G30|G10/.test(u))moves.push({i,rapid:jog||motion==='rapid',z});});
+  for(const m of moves)if(!m.rapid)drawH.push(m.z*up);
+  for(const m of moves)if(m.rapid){const k=m.z;rapidZ.set(k,(rapidZ.get(k)||0)+1);}
+  const topDraw=drawH.length?Math.max(...drawH):null;   // самая высокая (физически) точка письма
+  for(const m of moves)if(m.rapid&&topDraw!=null&&m.z*up<=topDraw+1e-6){unsafe++;if(firstUnsafe<0)firstUnsafe=m.i;}
+  let lift=null,cnt=-1;for(const[k,c]of rapidZ)if(c>cnt){cnt=c;lift=k;}
+  const drawZ=drawH.length?[Math.min(...drawH)*up,Math.max(...drawH)*up].sort((a,b)=>a-b):null;
+  const gap=lift!=null&&topDraw!=null?lift*up-topDraw:null;
+  return{min:nZ?min:null,max:nZ?max:null,lift,drawZ,gap,unsafe,firstUnsafe,rapids:moves.filter(m=>m.rapid).length,nZ};}
+function zStatsHtml(st,up,mode,zref){const f=v=>v==null?'—':fmtZ(v,3);
+  const dir=up>0?'вверх = +Z':'вверх = −Z (ось зеркальная)';
+  let h=`Зеркало Z: <b>${mode==='a'?'A · Z → −Z':mode==='b'?`B · Z → 2·${f(zref)} − Z`:'выкл.'}</b> · ${dir}<br>`+
+    `Min Z <b>${f(st.min)}</b> · Max Z <b>${f(st.max)}</b> · холостые на Z <b>${f(st.lift)}</b> · письмо Z <b>${st.drawZ?f(st.drawZ[0])+(st.drawZ[0]!==st.drawZ[1]?'…'+f(st.drawZ[1]):''):'—'}</b><br>`;
+  if(st.unsafe)h+=`<span class="bad">⛔ ${st.unsafe} холостых переходов идут на высоте письма — перо поедет по бумаге или врежется в стол. Первый: строка ${st.firstUnsafe+1}.</span>`;
+  else if(st.gap!=null&&st.gap<.5)h+=`<span class="bad">⚠ Подъём над касанием всего ${f(st.gap)} мм — перо может цеплять лист.</span>`;
+  else if(st.gap!=null)h+=`<span class="ok">✓ Холостые переходы на ${f(st.gap)} мм выше касания.</span>`;
+  return h;}
+// Проверка перед запуском: показать Min/Max Z и попросить сделать тестовый проход над столом
+function zCheckDialog(lines,mode,zref,title){return new Promise(res=>{
+  const up=mode==='off'?1:-1,st=zStats(lines,up);if(mode==='off'&&!st.unsafe){res(true);return;}
+  const d=$('#zmDlg');$('#zmDlgTitle').textContent=title||'Проверка оси Z перед запуском';
+  $('#zmDlgStats').innerHTML=zStatsHtml(st,up,mode,zref);
+  $('#zmGo').disabled=!!st.unsafe;$('#zmGo').textContent=st.unsafe?'Запуск заблокирован':'▶ Проверил, запустить';
+  const done=v=>{d.close();$('#zmGo').onclick=$('#zmStop').onclick=null;res(v);};
+  $('#zmGo').onclick=()=>done(true);$('#zmStop').onclick=()=>done(false);d.oncancel=e=>{e.preventDefault();done(false);};d.showModal();$('#zmStop').focus();});}
+
 function genGcode(strokes,P,note){
   const C=penCmds(P),f=C.f,H=S.page.h,L=[],moves=[];
   const MX=x=>f(P.flipX?x-S.page.w-P.sheetX:x+P.sheetX),MY=y=>f((P.flipY?H-y:y)+P.sheetY);   // координаты станка = лист + положение листа на столе
@@ -1768,7 +1857,7 @@ function genGcode(strokes,P,note){
   const[hx,hy]=homeOf(P);let cx=hx,cy=hy,down=false,lastF=null,drawLen=0,travLen=0,lifts=0;
   // нажим внутри штриха: ось Z — одновременное движение X Y Z; серво GRBL — S в той же строке G1
   const inline=P.pen==='z'?'Z':(P.pen==='servo'&&!C.marlin?'S':null);let curPV=null;
-  const pv=(p,abs)=>inline==='Z'?f(C.zOf(p,abs)):String(C.sOf(p,abs));
+  const pv=(p,abs)=>inline==='Z'?f(C.zm(C.zOf(p,abs))):String(C.sOf(p,abs));
   const penMove=(isDown,p,abs)=>{const li=L.length;for(const c of(isDown?C.down(p,abs):C.up()))L.push(c);if(isDown&&P.pen==='z')lastF=P.zFeed;curPV=isDown&&inline?pv(p,abs):null;moves.push({x0:cx,y0:cy,x1:cx,y1:cy,down:isDown,z:1,dur:penDur,line:li,p});down=isDown;};
   const drawTo=(x,y,p,s)=>{const d=Math.hypot(x-cx,y-cy);if(d<.02)return;const li=L.length;let extra='';
     if(s&&s.pp&&inline){const v=pv(p,s.abs);if(v!==curPV){extra=` ${inline}${v}`;curPV=v;}}
@@ -1777,6 +1866,7 @@ function genGcode(strokes,P,note){
   L.push(`; Сызма Pro — ${C.marlin?'Marlin 2':'GRBL 1.1'} · ${P.mode==='pencil'?'карандаш':'ручка'}`);
   L.push('; Автор программы: Саткинбаев Бектурсун');
   L.push(`; Лист ${S.page.w}×${S.page.h} мм · штрихов ${strokes.length} · ноль ${P.flipX?'справа':'слева'} ${P.flipY?'внизу':'вверху'}${note?' · '+note:''}`);
+  if(P.pen==='z'&&P.zMirror!=='off')L.push(`; Зеркало Z: ${P.zMirror==='a'?'A, Z → −Z':`B, Z → 2·${f(P.zRef)} − Z`} · подъём Z${f(C.zm(P.zUp))}, касание Z${f(C.zm(P.zDown))}`);
   L.push(`; Зона станка ${Math.round(P.mcW)}×${Math.round(P.mcH)} мм · лист на столе X${f(P.sheetX)} Y${f(P.sheetY)}`);
   L.push('G21 ; миллиметры');L.push('G90 ; абсолютные координаты');
   penMove(false,1);
@@ -2166,6 +2256,36 @@ function saveFile(name,text,type){
 }
 const guard=()=>{if(PLAN&&PLAN.blocked){toast(LIMIT_MSG+' G-код заблокирован.','warn');return false;}return!!PLAN;};
 $('#btnCopy').onclick=async()=>{if(!guard())return;toast(await copyText(PLAN.lines.join('\n'))?`Скопировано ${PLAN.lines.length} строк G-кода`:'Не удалось скопировать — выделите код вручную','warn');};
+// --- Зеркало Z: подсказка под полями и постпроцессор файлов ---
+function zMirrorInfo(){const P=readParams(),box=$('#zMirrorInfo');if(!box)return;$('#zRefWrap').style.display=P.zMirror==='b'?'':'none';
+  if(P.pen!=='z'||P.zMirror==='off'){box.innerHTML='';return;}const zm=v=>mirrorZValue(v,P.zMirror,P.zRef),f=v=>fmtZ(v,3);
+  const gap=P.zUp-P.zDown;
+  box.innerHTML=`Итог в G-коде: подъём <b>Z${f(zm(P.zUp))}</b>, касание <b>Z${f(zm(P.zDown))}</b>`+(P.zVar?`, лёгкий нажим до <b>Z${f(zm(P.zDown+P.zVar))}</b>`:'')+`<br>`+
+    (gap<=0?'<span class="bad">⛔ «Z поднято» должно быть больше «Z письмо» — укажите их как обычно, зеркало само перевернёт знаки.</span>':gap<.5?`<span class="bad">⚠ Подъём всего ${f(gap)} мм над касанием.</span>`:`<span class="ok">✓ Перо поднимается на ${f(gap)} мм над листом.</span>`);}
+['zMirror','zRef','zUp','zDown','zVar','penCtl'].forEach(id=>{const el=$('#'+id);if(el){el.addEventListener('input',zMirrorInfo);el.addEventListener('change',zMirrorInfo);}});
+setTimeout(zMirrorInfo,0);
+const ZF={name:'',src:[],out:[]};
+function decodeGcodeFile(buf){const b=new Uint8Array(buf);   // GRBL-Plotter сохраняет .nc в UTF-16
+  if(b[0]===0xFF&&b[1]===0xFE)return new TextDecoder('utf-16le').decode(b.subarray(2));
+  if(b[0]===0xFE&&b[1]===0xFF)return new TextDecoder('utf-16be').decode(b.subarray(2));
+  if(b.length>3&&b[1]===0&&b[3]===0)return new TextDecoder('utf-16le').decode(b);
+  return new TextDecoder('utf-8').decode(b[0]===0xEF&&b[1]===0xBB&&b[2]===0xBF?b.subarray(3):b);}
+function zfRefresh(){const mode=val('zfMode'),zref=num('zfRef');$('#zfRefWrap').style.display=mode==='b'?'':'none';
+  const r=mirrorZGcode(ZF.src,mode,zref,3);ZF.out=r.lines;
+  $('#zfBefore').innerHTML='<b>Было</b> (вверх = +Z)<br>'+zStatsHtml(zStats(ZF.src,1),1,'off',0);
+  const up=mode==='off'?1:-1,st=zStats(ZF.out,up);
+  $('#zfAfter').innerHTML=`<b>Станет</b> · изменено Z: ${r.changed}<br>`+zStatsHtml(st,up,mode,zref);
+  $('#zfSend').disabled=!!st.unsafe;}
+$('#btnZFile').onclick=()=>$('#zFileIn').click();
+$('#zFileIn').onchange=async e=>{const file=e.target.files[0];e.target.value='';if(!file)return;
+  const text=decodeGcodeFile(await file.arrayBuffer());ZF.name=file.name;ZF.src=text.split(/\r?\n/);
+  $('#zfName').textContent=`${file.name} · ${ZF.src.length} строк`;const m=val('zMirror');$('#zfMode').value=m==='off'?'a':m;$('#zfRef').value=num('zRef');
+  zfRefresh();$('#zfDlg').showModal();};
+['zfMode','zfRef'].forEach(id=>{$('#'+id).addEventListener('input',zfRefresh);$('#'+id).addEventListener('change',zfRefresh);});
+$('#zfClose').onclick=()=>$('#zfDlg').close();
+$('#zfSave').onclick=()=>{const base=ZF.name.replace(/\.[^.]+$/,'')||'gcode',mode=val('zfMode');
+  saveFile(`${base}_зеркалоZ_${mode==='a'?'A':mode==='b'?'B':'0'}.nc`,ZF.out.join('\n')+'\n');};
+$('#zfSend').onclick=()=>{$('#zfDlg').close();mStream(ZF.out,ZF.name,{mode:val('zfMode'),zref:num('zfRef')});};
 $('#btnSave').onclick=()=>{if(guard())saveFile(`плоттер_${new Date().toISOString().slice(0,10)}.gcode`,PLAN.lines.join('\n')+'\n');};
 
 /* ================= ОБЪЕКТЫ ================= */
@@ -2672,9 +2792,11 @@ function sendCmd(s,timeout){return new Promise(res=>{const e={len:s.length+1,res
   MC.writer.write(enc.encode(s+'\n')).catch(err=>{const i=MC.q.indexOf(e);if(i>=0)MC.q.splice(i,1);res('error: '+err.message);});});}
 async function drainQueue(){while(MC.q.length&&MC.port)await waitAck();}
 async function manual(cmds){if(!MC.port||MC.run)return;for(const c of cmds){mlog('→ '+c);const r=await sendCmd(c,20000);if(r!=='ok')mlog('← '+r,/^error|timeout/.test(r)?'err':'');}}
-async function mStream(lines,label){
+async function mStream(lines,label,zOpt){
   if(!MC.port){toast('Сначала подключите станок','warn');return;}if(MC.run)return;
   const own=!Array.isArray(lines);if(own){if(!guard())return;lines=PLAN.lines;}
+  {const P=readParams(),mode=zOpt?zOpt.mode:(P.pen==='z'?P.zMirror:'off'),zref=zOpt?zOpt.zref:P.zRef;
+   if(!await zCheckDialog(lines,mode,zref,label?`Проверка Z: ${label}`:null)){mlog('Запуск отменён на проверке оси Z','err');return;}}
   const list=[];lines.forEach((l,i)=>{const c=l.replace(/;.*$/,'').replace(/\(.*?\)/g,'').trim();if(c)list.push([c,i]);});
   const pagesTotal=list.filter(([c])=>/^M0\b/i.test(c)).length+1;let pageNo=0;
   const fast=P_ctrl()==='grbl'&&chk('fastStream');
