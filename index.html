@@ -518,7 +518,7 @@ dialog::backdrop{background:rgba(0,4,6,.7);backdrop-filter:blur(4px)}
       </div>
     </details>
     <input type="hidden" id="appMode" value="art">
-    <div class="credit">Автор: Саткинбаев Бектурсун · v2.2.0</div>
+    <div class="credit">Автор: Саткинбаев Бектурсун · v2.3.0</div>
   </aside>
 
   <main class="stage panel">
@@ -629,7 +629,13 @@ dialog::backdrop{background:rgba(0,4,6,.7);backdrop-filter:blur(4px)}
             <label><input type="radio" name="jogStep" value="1"> 1 мм</label><label><input type="radio" name="jogStep" value="10" checked> 10 мм</label><label><input type="radio" name="jogStep" value="50"> 50 мм</label>
           </div>
           <div class="jog-step" data-tip="Если стрелка двигает каретку в обратную сторону — отметьте ось.">Наоборот
-            <label><input type="checkbox" id="jogInvX"> X</label><label><input type="checkbox" id="jogInvY"> Y</label>
+            <label data-tip="Развернуть ось X для всего: стрелок, клавиш A/D и печати (G-код)."><input type="checkbox" id="jogInvX"> X</label><label data-tip="Развернуть ось Y для всего: стрелок, клавиш W/S и печати (G-код)."><input type="checkbox" id="jogInvY"> Y</label><label data-tip="Зеркало Z «верх ↔ низ»: перо поднимается в другую сторону. То же, что «Зеркало Z» режим A в блоке G-кода."><input type="checkbox" id="jogInvZ"> Z</label>
+          </div>
+          <div class="jog-step">Перо по Z
+            <button class="btn" type="button" id="jogZUp" data-tip="Поднять перо на шаг (не больше 1 мм).">▲ Z вверх</button><button class="btn" type="button" id="jogZDown" data-tip="Опустить перо на шаг (не больше 1 мм).">▼ Z вниз</button>
+          </div>
+          <div class="jog-step" data-tip="Когда станок подключён: W A S D — движение по X/Y, Q / E — перо вверх / вниз. С Shift — шаг 1 мм. Один нажим — один шаг.">
+            <label><input type="checkbox" id="jogKeys" checked> Клавиши W A S D · Q E</label>
           </div>
         </div>
       </details>
@@ -936,7 +942,7 @@ function readParams(){return{
   text:$('#text').value,size:Math.max(.5,num('size')),tracking:num('tracking'),leading:num('leading'),textW:num('textW'),
   font:val('font'),live:chk('live'),jitter:num('jitter'),slantVar:num('slantVar'),baseVar:num('baseVar'),sizeVar:num('sizeVar')/100,pressVar:num('pressVar')/100,seed:Math.floor(num('seed')),
   mode:$('input[name=mode]:checked').value,penW:num('penW'),hSpace:Math.max(.2,num('hSpace')),hAngle:num('hAngle'),cross:chk('cross'),hAngle2:num('hAngle2'),outline:chk('outline'),sketch:num('sketch'),
-  ctrl:val('ctrl'),pen:val('penCtl'),zUp:num('zUp'),zDown:num('zDown'),zMirror:val('zMirror')||'off',zRef:num('zRef'),zVar:num('zVar'),zFeed:Math.max(1,num('zFeed')),sUp:num('sUp'),sDown:num('sDown'),delay:Math.max(0,num('delay')),
+  ctrl:val('ctrl'),pen:val('penCtl'),zUp:num('zUp'),zDown:num('zDown'),zMirror:val('zMirror')||'off',invX:chk('jogInvX'),invY:chk('jogInvY'),zRef:num('zRef'),zVar:num('zVar'),zFeed:Math.max(1,num('zFeed')),sUp:num('sUp'),sDown:num('sDown'),delay:Math.max(0,num('delay')),
   feed:Math.max(1,num('feed')),travel:Math.max(1,num('travel')),flipY:/b/.test(val('origin')),flipX:/r/.test(val('origin')),dec:+val('dec'),showTravel:chk('showTravel'),
   tiltProb:num('tiltProb')/100,tiltDeg:num('tiltDeg'),lineSlope:num('lineSlope'),fatigue:num('fatigue')/100,fixRate:num('fixRate')/100,fixMode:val('fixMode'),
   nbOn:chk('nbOn'),nbPaper:val('nbPaper'),nbSide:val('nbSide'),nbAuto:chk('nbAuto'),nbStep:num('nbStep'),nbField:num('nbField'),nbTop:num('nbTop'),nbBottom:num('nbBottom'),nbIndent:num('nbIndent'),
@@ -1852,7 +1858,7 @@ function zCheckDialog(lines,mode,zref,title){return new Promise(res=>{
 
 function genGcode(strokes,P,note){
   const C=penCmds(P),f=C.f,H=S.page.h,L=[],moves=[];
-  const MX=x=>f(P.flipX?x-S.page.w-P.sheetX:x+P.sheetX),MY=y=>f((P.flipY?H-y:y)+P.sheetY);   // координаты станка = лист + положение листа на столе
+  const MX=x=>f((P.invX?-1:1)*(P.flipX?x-S.page.w-P.sheetX:x+P.sheetX)),MY=y=>f((P.invY?-1:1)*((P.flipY?H-y:y)+P.sheetY));   // координаты станка = лист + положение листа на столе
   const penDur=P.pen==='z'?Math.abs(P.zUp-P.zDown)/P.zFeed*60:P.delay;
   const[hx,hy]=homeOf(P);let cx=hx,cy=hy,down=false,lastF=null,drawLen=0,travLen=0,lifts=0;
   // нажим внутри штриха: ось Z — одновременное движение X Y Z; серво GRBL — S в той же строке G1
@@ -1866,6 +1872,7 @@ function genGcode(strokes,P,note){
   L.push(`; Сызма Pro — ${C.marlin?'Marlin 2':'GRBL 1.1'} · ${P.mode==='pencil'?'карандаш':'ручка'}`);
   L.push('; Автор программы: Саткинбаев Бектурсун');
   L.push(`; Лист ${S.page.w}×${S.page.h} мм · штрихов ${strokes.length} · ноль ${P.flipX?'справа':'слева'} ${P.flipY?'внизу':'вверху'}${note?' · '+note:''}`);
+  if(P.invX||P.invY)L.push(`; Ось развёрнута: ${[P.invX?'X':'',P.invY?'Y':''].filter(Boolean).join(', ')} (знак координаты наоборот)`);
   if(P.pen==='z'&&P.zMirror!=='off')L.push(`; Зеркало Z: ${P.zMirror==='a'?'A, Z → −Z':`B, Z → 2·${f(P.zRef)} − Z`} · подъём Z${f(C.zm(P.zUp))}, касание Z${f(C.zm(P.zDown))}`);
   L.push(`; Зона станка ${Math.round(P.mcW)}×${Math.round(P.mcH)} мм · лист на столе X${f(P.sheetX)} Y${f(P.sheetY)}`);
   L.push('G21 ; миллиметры');L.push('G90 ; абсолютные координаты');
@@ -2165,7 +2172,7 @@ function drawFlash(c,now){if(!FLASH)return;if(now>FLASH.until){FLASH=null;return
 function drawOver(){
   const c=cO;clear(c);drawEditLive(c);drawArea(c);drawFlash(c,performance.now());
   if(LIVE.x!=null&&MC.port&&performance.now()-LIVE.t<2000){
-    const P=PLAN?PLAN.P:readParams(),W=S.page.w,H=S.page.h,sx=P.flipX?LIVE.x+W+P.sheetX:LIVE.x-P.sheetX,sy0=LIVE.y-P.sheetY,sy=P.flipY?H-sy0:sy0,[px,py]=toScr([sx,sy]),ox=0,oy=0;
+    const P=PLAN?PLAN.P:readParams(),W=S.page.w,H=S.page.h,lx=P.invX?-LIVE.x:LIVE.x,ly=P.invY?-LIVE.y:LIVE.y,sx=P.flipX?lx+W+P.sheetX:lx-P.sheetX,sy0=ly-P.sheetY,sy=P.flipY?H-sy0:sy0,[px,py]=toScr([sx,sy]),ox=0,oy=0;
     c.setTransform(DPR,0,0,DPR,0,0);c.strokeStyle='#ff4d6d';c.lineWidth=2;
     c.beginPath();c.arc(px,py,7,0,7);c.stroke();c.beginPath();c.moveTo(px-12,py);c.lineTo(px+12,py);c.moveTo(px,py-12);c.lineTo(px,py+12);c.stroke();
     c.fillStyle='#ff4d6d';c.font='11px "JetBrains Mono",monospace';c.textAlign='left';c.fillText(`КАРЕТКА ${(LIVE.x-ox).toFixed(1)}, ${(LIVE.y-oy).toFixed(1)}`,px+10,py-10);
@@ -2575,10 +2582,11 @@ document.addEventListener('keydown',e=>{
   if(map[c]){e.preventDefault();map[c]();}
 });
 const HOTKEYS=[
-  ['Инструменты',[['Выделение и перемещение','V'],['Кисть / карандаш','B'],['Ластик','E'],['Размер ластика','[ ]'],['Выйти из инструмента / снять выделение','Esc']]],
+  ['Инструменты',[['Выделение и перемещение','V'],['Кисть / карандаш','B'],['Ластик (станок отключён)','E'],['Размер ластика','[ ]'],['Выйти из инструмента / снять выделение','Esc']]],
   ['Правка',[['Отменить','Ctrl+Z'],['Повторить','Ctrl+Y'],['Повторить','Ctrl+Shift+Z'],['Удалить объект или выделенную область','Delete'],['Дублировать объект','Shift+D'],['Повернуть на 90° (Shift — 15°)','R'],['Отразить по X / по Y','M / Shift+M'],['Объект в центр листа','C'],['Сдвиг объекта на 1 мм (Shift — 10 мм)','← ↑ → ↓']]],
   ['Вид и холст',[['Масштаб к курсору','Колесо'],['Двигать лист','Средняя кнопка'],['Двигать лист','Space+ЛКМ'],['Выделить область','ЛКМ по пустому'],['Прокрутка по горизонтали / вертикали','Shift / Alt+Колесо'],['Приблизить / отдалить','+ / −'],['Вписать лист','F'],['Вписать зону станка','Shift+F'],['Вид 2D / 3D','3']]],
   ['Симуляция и G-код',[['Пуск / пауза симуляции','Space'],['Сброс симуляции','Shift+Space'],['Сохранить G-код','Ctrl+S'],['Сохранить все страницы конспекта','Ctrl+Shift+S'],['Копировать G-код','Ctrl+Shift+C'],['Страница конспекта назад / вперёд','PgUp / PgDn']]],
+  ['Станок (когда подключён)',[['Движение вверх / вниз','W / S'],['Движение влево / вправо','A / D'],['Перо вверх / вниз по Z','Q / E'],['Мелкий шаг (1 мм, Z 0.1 мм)','Shift']]],
   ['Окна',[['Горячие клавиши','?'],['Оформление','T'],['Мой почерк','H']]]];
 const kbdHtml=k=>k.split(/ \/ /).map(part=>(part==='+'?['+']:part.split('+')).map(x=>`<kbd>${esc(x)}</kbd>`).join('+')).join(' / ');
 $('#keysList').innerHTML=HOTKEYS.map(([g,rows])=>`<h5>${g}</h5>`+rows.map(([n,k])=>`<div><span>${n}</span><span>${kbdHtml(k)}</span></div>`).join('')).join('');
@@ -2868,7 +2876,7 @@ $('#frameQuick').addEventListener('change',e=>{$('#gostOn').checked=e.target.che
 /* ================= КАЛИБРОВКА ЛИСТА ================= */
 $('#calFmt').addEventListener('change',e=>{const v=e.target.value;if(!v)return;const[w,h]=v.split('x').map(Number);S.page={w,h};S.nbPage=0;syncPageSel();e.target.value='';fit();scheduleRebuild();toast(`Лист ${w}×${h} мм`);});
 function calRect(){if(val('calWhat')==='art'&&PLAN&&PLAN.strokes.length){const b=bboxOf(PLAN.strokes);if(b)return b;}return[0,0,S.page.w,S.page.h];}
-function calMoveLines(P,pts,title,loops){const C=penCmds(P),f=C.f,H=S.page.h,MX=x=>f(P.flipX?x-S.page.w-P.sheetX:x+P.sheetX),MY=y=>f((P.flipY?H-y:y)+P.sheetY);
+function calMoveLines(P,pts,title,loops){const C=penCmds(P),f=C.f,H=S.page.h,MX=x=>f((P.invX?-1:1)*(P.flipX?x-S.page.w-P.sheetX:x+P.sheetX)),MY=y=>f((P.invY?-1:1)*((P.flipY?H-y:y)+P.sheetY));
   const dw=P.ctrl==='marlin'?'G4 P500':'G4 P0.5',L=[`; Сызма Pro — ${title}`,'; перо поднято на всём пути','G21','G90',...C.up()];
   for(let k=0;k<loops;k++)for(const q of pts){L.push(`G0 X${MX(q[0])} Y${MY(q[1])}`);if(pts.length>1)L.push(dw);}
   return L;}
@@ -2884,12 +2892,35 @@ $('#calBox').onclick=async()=>{const P=readParams(),r=calRect(),pts=[[r[0],r[1]]
 function jogLines(P,dx,dy){const st=+(document.querySelector('input[name=jogStep]:checked')?.value||10),C=penCmds(P),f=C.f;
   let mx=dx*st,my=dy*st;                   // экран: вправо = +X листа, вверх = вверх на листе
   if(!P.flipY)my=-my;                      // ноль сверху, Y вниз — «вверх» на экране это −Y станка
-  if(chk('jogInvX'))mx=-mx;if(chk('jogInvY'))my=-my;
+  if(P.invX)mx=-mx;if(P.invY)my=-my;
   const F=Math.round(Math.min(P.travel,3000)),up=C.up(),ax=(mx?` X${f(mx)}`:'')+(my?` Y${f(my)}`:'');
   return P.pen==='z'?['G90',...up,C.marlin?`G91`:null,C.marlin?`G0${ax} F${F}`:`$J=G91${ax} F${F}`,C.marlin?'G90':null].filter(Boolean)
                     :[...up,C.marlin?'G91':null,C.marlin?`G0${ax} F${F}`:`$J=G91${ax} F${F}`,C.marlin?'G90':null].filter(Boolean);}
-$$('[data-jog]').forEach(b=>b.addEventListener('click',()=>{const[dx,dy]=b.dataset.jog.split(',').map(Number),L=jogLines(readParams(),dx,dy);
-  if(MC.port)manual(L);else toast(`Станок не подключён. Команда: ${L.join(' · ')}`);}));
+$$('[data-jog]').forEach(b=>b.addEventListener('click',()=>{const[dx,dy]=b.dataset.jog.split(',').map(Number);sendJog(jogLines(readParams(),dx,dy));}));
+// Перо по Z шагом: «вверх» физически; при зеркале Z знак меняется
+function zJogLines(P,dir,fine){const st=+(document.querySelector('input[name=jogStep]:checked')?.value||10),C=penCmds(P),f=C.f;
+  const step=fine?.1:Math.min(st,1);let dz=dir*step;if(P.zMirror!=='off')dz=-dz;
+  const F=Math.round(P.zFeed);return C.marlin?['G91',`G0 Z${f(dz)} F${F}`,'G90']:[`$J=G91 Z${f(dz)} F${F}`];}
+let jogChain=Promise.resolve();   // шаги идут строго по очереди, не перемешиваются
+function sendJog(L){if(MC.port){jogChain=jogChain.then(()=>manual(L)).catch(()=>{});}else toast(`Станок не подключён. Команда: ${L.join(' · ')}`);}
+$('#jogZUp').onclick=()=>sendJog(zJogLines(readParams(),1));$('#jogZDown').onclick=()=>sendJog(zJogLines(readParams(),-1));
+// «Наоборот Z» и «Зеркало Z» — одна настройка
+$('#jogInvZ').addEventListener('change',()=>{const m=$('#zMirror'),want=$('#jogInvZ').checked;if(want===(m.value!=='off'))return;
+  m.value=want?'a':'off';m.dispatchEvent(new Event('change',{bubbles:true}));toast(want?'Зеркало Z включено (A · Z → −Z)':'Зеркало Z выключено');});
+$('#zMirror').addEventListener('change',()=>{$('#jogInvZ').checked=$('#zMirror').value!=='off';});setTimeout(()=>{$('#jogInvZ').checked=val('zMirror')!=='off';},0);
+// Клавиши: W A S D — движение, Q / E — перо вверх / вниз, Shift — мелкий шаг. Работают, когда станок подключён
+const JOG_KEYS={KeyW:[0,1],KeyS:[0,-1],KeyA:[-1,0],KeyD:[1,0]};
+document.addEventListener('keydown',e=>{
+  if(!MC.port||!chk('jogKeys')||e.ctrlKey||e.metaKey||e.altKey)return;
+  if(e.target.closest('input,textarea,select,dialog,[contenteditable]'))return;
+  const xy=JOG_KEYS[e.code],z=e.code==='KeyQ'?1:e.code==='KeyE'?-1:0;if(!xy&&!z)return;
+  e.preventDefault();e.stopImmediatePropagation();if(e.repeat||MC.run)return;   // один нажим — один шаг
+  const P=readParams();
+  if(xy){const r=document.querySelector('input[name=jogStep]:checked'),keep=r&&r.value;
+    if(e.shiftKey){const one=document.querySelector('input[name=jogStep][value="1"]');if(one)one.checked=true;}
+    const L=jogLines(P,xy[0],xy[1]);if(e.shiftKey&&keep)document.querySelector(`input[name=jogStep][value="${keep}"]`).checked=true;sendJog(L);}
+  else sendJog(zJogLines(P,z,e.shiftKey));
+},true);
 $('#jogZero').onclick=()=>{const P=readParams(),L=['G90',...penCmds(P).up(),'G0 X0 Y0'];if(MC.port)manual(L);else toast(`Станок не подключён. Команда: ${L.join(' · ')}`);};
 
 /* ================= ОКНО СМЕНЫ ЛИСТА ================= */
