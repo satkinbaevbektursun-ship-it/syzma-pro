@@ -520,7 +520,7 @@ dialog::backdrop{background:rgba(0,4,6,.7);backdrop-filter:blur(4px)}
       </div>
     </details>
     <input type="hidden" id="appMode" value="art">
-    <div class="credit">Автор: Саткинбаев Бектурсун · v2.4.0</div>
+    <div class="credit">Автор: Саткинбаев Бектурсун · v2.5.0</div>
   </aside>
 
   <main class="stage panel">
@@ -615,6 +615,7 @@ dialog::backdrop{background:rgba(0,4,6,.7);backdrop-filter:blur(4px)}
           </div>
           <label class="chk" data-tip="Пунктирная рамка вокруг листа — вся область, куда может доехать каретка."><input type="checkbox" id="showZone" checked> Показывать зону хода станка</label>
           <label class="chk" data-tip="Если хоть один штрих или сам лист выходит за зону станка — G-код не создаётся и не отправляется."><input type="checkbox" id="limitBlock" checked> Блокировать опасный G-код</label>
+          <label class="field" data-tip="Как лист лежит на столе станка. Если тетрадь не помещается вертикально — положите её боком и выберите поворот: на экране всё останется как в тетради, а станок напишет текст повёрнутым на 90°.">Лист на станке<select id="mRot"><option value="0">Как на экране</option><option value="cw">Повёрнут на 90° ↻ (по часовой)</option><option value="ccw">Повёрнут на 90° ↺ (против часовой)</option></select></label>
           <label class="field" data-tip="Быстрый выбор формата бумаги для калибровки: лист, тетрадь или карточка.">Бумага на столе
             <select id="calFmt" data-nopersist><option value="">— выбрать —</option><option value="210x297">A4 книжный</option><option value="297x210">A4 альбомный</option><option value="297x420">A3 книжный</option><option value="420x297">A3 альбомный</option><option value="148x210">A5</option><option value="165x205">Тетрадь 165×205</option><option value="148x105">Карточка 148×105</option><option value="100x150">Карточка 100×150</option></select></label>
           <div class="grid2" style="align-items:end">
@@ -944,7 +945,7 @@ function readParams(){return{
   text:$('#text').value,size:Math.max(.5,num('size')),tracking:num('tracking'),leading:num('leading'),textW:num('textW'),
   font:val('font'),live:chk('live'),jitter:num('jitter'),slantVar:num('slantVar'),baseVar:num('baseVar'),sizeVar:num('sizeVar')/100,pressVar:num('pressVar')/100,seed:Math.floor(num('seed')),
   mode:$('input[name=mode]:checked').value,penW:num('penW'),hSpace:Math.max(.2,num('hSpace')),hAngle:num('hAngle'),cross:chk('cross'),hAngle2:num('hAngle2'),outline:chk('outline'),sketch:num('sketch'),
-  ctrl:val('ctrl'),pen:val('penCtl'),zUp:num('zUp'),zDown:num('zDown'),zMirror:val('zMirror')||'off',invX:chk('jogInvX'),invY:chk('jogInvY'),zRef:num('zRef'),zVar:num('zVar'),zFeed:Math.max(1,num('zFeed')),sUp:num('sUp'),sDown:num('sDown'),delay:Math.max(0,num('delay')),
+  ctrl:val('ctrl'),pen:val('penCtl'),zUp:num('zUp'),zDown:num('zDown'),zMirror:val('zMirror')||'off',mRot:val('mRot')||'0',invX:chk('jogInvX'),invY:chk('jogInvY'),zRef:num('zRef'),zVar:num('zVar'),zFeed:Math.max(1,num('zFeed')),sUp:num('sUp'),sDown:num('sDown'),delay:Math.max(0,num('delay')),
   feed:Math.max(1,num('feed')),travel:Math.max(1,num('travel')),flipY:/b/.test(val('origin')),flipX:/r/.test(val('origin')),dec:+val('dec'),showTravel:chk('showTravel'),
   tiltProb:num('tiltProb')/100,tiltDeg:num('tiltDeg'),lineSlope:num('lineSlope'),fatigue:num('fatigue')/100,fixRate:num('fixRate')/100,fixMode:val('fixMode'),
   nbOn:chk('nbOn'),nbPaper:val('nbPaper'),nbSide:val('nbSide'),nbAuto:chk('nbAuto'),nbStep:num('nbStep'),nbField:num('nbField'),nbTop:num('nbTop'),nbBottom:num('nbBottom'),nbIndent:num('nbIndent'),
@@ -1783,8 +1784,8 @@ function penCmds(P){
    Ноль станка — в углу листа плюс смещение листа на столе. Всё в координатах листа (мм). */
 function homeOf(P){return[P.flipX?S.page.w+P.sheetX:-P.sheetX,P.flipY?S.page.h+P.sheetY:-P.sheetY];}
 function zoneOf(P){const H=S.page.h,x0=P.flipX?S.page.w+P.sheetX-P.mcW:-P.sheetX;return P.flipY?[x0,H+P.sheetY-P.mcH,x0+P.mcW,H+P.sheetY]:[x0,-P.sheetY,x0+P.mcW,P.mcH-P.sheetY];}
-function checkLimits(P,strokes){
-  const z=zoneOf(P),e=.01,bad=new Path2D();let nBad=0,over=0;
+function checkLimits(P,strokes,zone){
+  const z=zone||zoneOf(P),e=.01,bad=new Path2D();let nBad=0,over=0;
   const out=([x,y])=>{const d=Math.max(z[0]-x,x-z[2],z[1]-y,y-z[3]);if(d>e){if(d>over)over=d;return true;}return false;};
   for(const s of strokes){let hit=false;const p=s.pts;for(let i=0;i<p.length;i++){const o=out(p[i]);if(o)hit=true;
       if(i&&(o||out(p[i-1]))){bad.moveTo(p[i-1][0],p[i-1][1]);bad.lineTo(p[i][0],p[i][1]);}
@@ -1857,6 +1858,25 @@ function zCheckDialog(lines,mode,zref,title){return new Promise(res=>{
   $('#zmGo').disabled=!!st.unsafe;$('#zmGo').textContent=st.unsafe?'Запуск заблокирован':'▶ Проверил, запустить';
   const done=v=>{d.close();$('#zmGo').onclick=$('#zmStop').onclick=null;res(v);};
   $('#zmGo').onclick=()=>done(true);$('#zmStop').onclick=()=>done(false);d.oncancel=e=>{e.preventDefault();done(false);};d.showModal();$('#zmStop').focus();});}
+
+/* ================= ЛИСТ НА СТАНКЕ ПОВЁРНУТ НА 90° =================
+   На экране лист как есть (например, тетрадь книжная), а на столе он лежит боком.
+   fwd: координаты листа на экране → координаты повёрнутого листа на столе; inv — обратно. */
+function machRot(P){const W=S.page.w,H=S.page.h;
+  if(P.mRot==='cw')return{fwd:([x,y])=>[H-y,x],inv:([u,v])=>[v,H-u]};
+  if(P.mRot==='ccw')return{fwd:([x,y])=>[y,W-x],inv:([u,v])=>[W-v,u]};return null;}
+function inRot(fn){const keep=S.page;S.page={w:keep.h,h:keep.w};try{return fn();}finally{S.page=keep;}}
+const rotStroke=(s,t)=>({...s,pts:s.pts.map(t)});
+function rectBack(z,R){const a=R.inv([z[0],z[1]]),b=R.inv([z[2],z[3]]);return[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[0],b[0]),Math.max(a[1],b[1])];}
+// G-код для листа с учётом поворота на станке: штрихи для симуляции, зона станка и ноль — в координатах экрана
+function gcodePlan(strokes,P,note){const R=machRot(P);
+  if(!R){const ordered=optimize(strokes,homeOf(P)),G=genGcode(ordered,P,note),h=homeOf(P),fx=P.flipX?-1:1,fy=P.flipY?-1:1;
+    return{ordered,G,lim:checkLimits(P,ordered),home:h,axes:[[h[0]+fx,h[1]],[h[0],h[1]+fy]]};}
+  let o,G,zone,h;inRot(()=>{o=optimize(strokes.map(s=>rotStroke(s,R.fwd)),homeOf(P));G=genGcode(o,P,note);zone=zoneOf(P);h=homeOf(P);});
+  for(const m of G.moves){[m.x0,m.y0]=R.inv([m.x0,m.y0]);[m.x1,m.y1]=R.inv([m.x1,m.y1]);}
+  const ordered=o.map(s=>rotStroke(s,R.inv)),fx=P.flipX?-1:1,fy=P.flipY?-1:1;
+  G.lines.splice(4,0,`; Лист на станке повёрнут на 90° ${P.mRot==='cw'?'по часовой':'против часовой'}: на столе ${S.page.h}×${S.page.w} мм`);
+  return{ordered,G,lim:checkLimits(P,ordered,rectBack(zone,R)),home:R.inv(h),axes:[R.inv([h[0]+fx,h[1]]),R.inv([h[0],h[1]+fy])]};}
 
 function genGcode(strokes,P,note){
   const C=penCmds(P),f=C.f,H=S.page.h,L=[],moves=[];
@@ -1982,15 +2002,15 @@ function buildPlan(){
   if(P.nbOn&&NB_INFO&&S.nbPage>=NB_INFO.pages){S.nbPage=NB_INFO.pages-1;all=collectStrokes(P,S.nbPage);}
   const pageNote=P.nbOn&&NB_INFO?`стр. ${S.nbPage+1} из ${NB_INFO.pages}`:'';
   const t1=performance.now();
-  const ordered=optimize(all,homeOf(P));
+  const GP=gcodePlan(all,P,pageNote),ordered=GP.ordered;
   const t2=performance.now();
-  const G=genGcode(ordered,P,pageNote);
+  const G=GP.G;
   const n=G.moves.length,start=new Float64Array(n+1);for(let i=0;i<n;i++)start[i+1]=start[i]+G.moves[i].dur;
   const paths=Array.from({length:BUCKETS},()=>new Path2D()),has=new Array(BUCKETS).fill(false),travel=new Path2D();
   for(const s of ordered){const b=bucketOf(s.p);has[b]=true;const p=paths[b];p.moveTo(s.pts[0][0],s.pts[0][1]);for(let i=1;i<s.pts.length;i++)p.lineTo(s.pts[i][0],s.pts[i][1]);}
   for(const m of G.moves)if(!m.down&&!m.z){travel.moveTo(m.x0,m.y0);travel.lineTo(m.x1,m.y1);}
   const nb=P.nbOn&&NB_INFO?{geo:NB_INFO.geo,pages:NB_INFO.pages,page:S.nbPage}:null;
-  const lim=checkLimits(P,ordered);let ribbon=null;
+  const lim=GP.lim;let ribbon=null;
   if(nb&&P.nbRibbon&&nb.pages>1){ribbon=[];const gap=12;   // лента страниц: соседние листы рисуются выше и ниже активного
     for(let j=0;j<nb.pages;j++){if(j===nb.page)continue;const st=collectStrokes(P,j),path=new Path2D();
       for(const q of st){path.moveTo(q.pts[0][0],q.pts[0][1]);for(let i=1;i<q.pts.length;i++)path.lineTo(q.pts[i][0],q.pts[i][1]);}
@@ -1998,7 +2018,7 @@ function buildPlan(){
     NB_INFO={...NB_INFO,geo:nb.geo};}
   if(lim.danger&&P.limitBlock){G.blocked=true;G.lines=blockedLines(lim);}
   const t3=performance.now();
-  PLAN={P,strokes:ordered,...G,start,total:start[n],paths,has,travel,ms:t3-t0,msGeo:t1-t0,msOpt:t2-t1,nb,lim,ribbon};
+  PLAN={P,strokes:ordered,...G,home:GP.home,axes:GP.axes,start,total:start[n],paths,has,travel,ms:t3-t0,msGeo:t1-t0,msOpt:t2-t1,nb,lim,ribbon};
   SIM.t=0;SIM.playing=false;SIM.idx=0;curLine=-1;updatePlayBtn();
   updateStats();updateNbNav();updateLimitWarn();renderTonePrev(P);renderCode();if(typeof edCount==='function'&&$('#edCnt'))edCount();dirty.base=true;requestFrame();
 }
@@ -2007,9 +2027,9 @@ function allPagesGcode(){
   const P=readParams();if(!P.nbOn){return PLAN?PLAN.lines.slice():[];}
   NB_INFO=null;collectStrokes(P,0);const N=NB_INFO?NB_INFO.pages:1,out=[];
   for(let pg=0;pg<N;pg++){
-    const ord=optimize(collectStrokes(P,pg),homeOf(P)),lim=checkLimits(P,ord);
+    const GP=gcodePlan(collectStrokes(P,pg),P,`стр. ${pg+1} из ${N}`),lim=GP.lim;
     if(lim.danger&&P.limitBlock){buildPlan();toast(`${LIMIT_MSG} Страница ${pg+1}: G-код не создан.`,'warn');return null;}
-    const G=genGcode(ord,P,`стр. ${pg+1} из ${N}`);
+    const G=GP.G;
     const L=G.lines.slice();
     if(pg<N-1){L.pop();L.push(`M0 ; ══ Страница ${pg+1} напечатана: перо поднято, каретка в нуле. Вставьте лист ${pg+2} и продолжите (~ / Cycle Start)`);}
     for(const l of L)out.push(l);
@@ -2088,14 +2108,15 @@ function drawBase(){
         if(L.sheetOut){c.strokeStyle='rgba(255,30,70,.9)';c.lineWidth=px*2;c.strokeRect(0,0,pw,ph);}}
       if(PLAN.P.showZone||L.danger){c.setLineDash([7*px,5*px]);c.strokeStyle=L.danger?'rgba(255,79,122,.95)':TA(.75);c.lineWidth=px*1.4;c.strokeRect(z[0],z[1],z[2]-z[0],z[3]-z[1]);c.setLineDash([]);}}}
   // ноль станка и оси
-  const flip=PLAN?PLAN.P.flipY:true,[hx,hy]=PLAN?homeOf(PLAN.P):[0,flip?ph:0],ax=Math.min(18,pw/6);   // ноль станка (с учётом положения листа)
-  c.strokeStyle='#ffb23e';c.lineWidth=1.5*px;c.beginPath();const fx=PLAN&&PLAN.P.flipX?-1:1;c.moveTo(hx,hy);c.lineTo(hx+fx*ax,hy);c.moveTo(hx,hy);c.lineTo(hx,flip?hy-ax:hy+ax);c.stroke();
+  const flip=PLAN?PLAN.P.flipY:true,[hx,hy]=PLAN&&PLAN.home?PLAN.home:[0,flip?ph:0],ax=Math.min(18,pw/6);   // ноль станка (с учётом положения и поворота листа)
+  const AX=PLAN&&PLAN.axes?PLAN.axes:[[hx+1,hy],[hx,hy-1]],dir=q=>{const dx=q[0]-hx,dy=q[1]-hy,l=Math.hypot(dx,dy)||1;return[hx+dx/l*ax,hy+dy/l*ax];};
+  c.strokeStyle='#ffb23e';c.lineWidth=1.5*px;c.beginPath();const ex=dir(AX[0]),ey=dir(AX[1]);c.moveTo(hx,hy);c.lineTo(ex[0],ex[1]);c.moveTo(hx,hy);c.lineTo(ey[0],ey[1]);c.stroke();
   c.fillStyle='#ffb23e';c.beginPath();c.arc(hx,hy,2.2*px,0,7);c.fill();
   c.setTransform(DPR,0,0,DPR,0,0);c.font='10px "JetBrains Mono",monospace';c.fillStyle='rgba(111,151,161,.9)';
   const lab=v.scale>1.2?(v.scale>3?10:20):50,oy=flip?ph:0;
   c.textAlign='center';for(let x=0;x<=pw;x+=lab){const q=toScr([x,0]);c.fillText(String(x),q[0],q[1]-8);}
   c.textAlign='right';for(let y=0;y<=ph;y+=lab){const q=toScr([0,y]);c.fillText(String(flip?ph-y:y),q[0]-8,q[1]+3);}
-  c.fillStyle='#ffb23e';c.textAlign='left';const qx=toScr([hx+ax,hy]),qy=toScr([hx,flip?hy-ax:hy+ax]),q0=toScr([hx,hy]);c.fillText('X',qx[0]+4,qx[1]+(flip?-4:12));c.fillText('Y',qy[0]+4,qy[1]+(flip?-4:12));
+  c.fillStyle='#ffb23e';c.textAlign='left';const qx=toScr(ex),qy=toScr(ey),q0=toScr([hx,hy]);c.fillText('X',qx[0]+4,qx[1]+(flip?-4:12));c.fillText('Y',qy[0]+4,qy[1]+(flip?-4:12));
   if(hx||hy!==oy)c.fillText('НОЛЬ СТАНКА',q0[0]+6,q0[1]+(flip?14:-6));
   if(PLAN&&PLAN.lim&&(PLAN.P.showZone||PLAN.lim.danger)){const z=PLAN.lim.zone,q=toScr([z[0],z[1]]);c.font='10px "JetBrains Mono",monospace';c.textAlign='left';
     c.fillStyle=PLAN.lim.danger?'#ff4f7a':TH.hex;c.fillText(`ЗОНА СТАНКА ${Math.round(z[2]-z[0])} × ${Math.round(z[3]-z[1])} мм`,q[0]+6,q[1]-6);}
@@ -2174,7 +2195,7 @@ function drawFlash(c,now){if(!FLASH)return;if(now>FLASH.until){FLASH=null;return
 function drawOver(){
   const c=cO;clear(c);drawEditLive(c);drawArea(c);drawFlash(c,performance.now());
   if(LIVE.x!=null&&MC.port&&performance.now()-LIVE.t<2000){
-    const P=PLAN?PLAN.P:readParams(),W=S.page.w,H=S.page.h,lx=P.invX?-LIVE.x:LIVE.x,ly=P.invY?-LIVE.y:LIVE.y,sx=P.flipX?lx+W+P.sheetX:lx-P.sheetX,sy0=ly-P.sheetY,sy=P.flipY?H-sy0:sy0,[px,py]=toScr([sx,sy]),ox=0,oy=0;
+    const P=PLAN?PLAN.P:readParams(),R=machRot(P),W=R?S.page.h:S.page.w,H=R?S.page.w:S.page.h,lx=P.invX?-LIVE.x:LIVE.x,ly=P.invY?-LIVE.y:LIVE.y,sx0=P.flipX?lx+W+P.sheetX:lx-P.sheetX,sy0=ly-P.sheetY,sy1=P.flipY?H-sy0:sy0,[sx,sy]=R?R.inv([sx0,sy1]):[sx0,sy1],[px,py]=toScr([sx,sy]),ox=0,oy=0;
     c.setTransform(DPR,0,0,DPR,0,0);c.strokeStyle='#ff4d6d';c.lineWidth=2;
     c.beginPath();c.arc(px,py,7,0,7);c.stroke();c.beginPath();c.moveTo(px-12,py);c.lineTo(px+12,py);c.moveTo(px,py-12);c.lineTo(px,py+12);c.stroke();
     c.fillStyle='#ff4d6d';c.font='11px "JetBrains Mono",monospace';c.textAlign='left';c.fillText(`КАРЕТКА ${(LIVE.x-ox).toFixed(1)}, ${(LIVE.y-oy).toFixed(1)}`,px+10,py-10);
@@ -2713,7 +2734,7 @@ async function compareStyles(){
   const base=readParams(),order=['arch','art','ink','engrave','spiral','tsp','stipple','topo'];
   CMP={sig:cmpSig(base),rows:order.map(st=>({st,done:false}))};renderStyleInfo();$('#btnCmp').disabled=true;$('#btnCmp').textContent='⏱ Считаю…';
   for(const r of CMP.rows){await new Promise(res=>setTimeout(res,16));const P={...base,tStyle:r.st};NB_INFO=null;
-    const G=genGcode(optimize(collectStrokes(P,S.nbPage||0),homeOf(P)),P);
+    const G=gcodePlan(collectStrokes(P,S.nbPage||0),P).G;
     r.t=G.moves.reduce((a,m)=>a+m.dur,0);r.lifts=G.lifts;r.len=G.drawLen;r.done=true;
     const keep=CMP;renderStyleInfo();CMP=keep;if($('#btnCmp')){$('#btnCmp').disabled=true;$('#btnCmp').textContent='⏱ Считаю…';}}
   buildPlan();toast('Время для всех 8 стилей посчитано — нажмите строку, чтобы выбрать стиль');
@@ -2896,11 +2917,12 @@ function calMoveLines(P,pts,title,loops){const C=penCmds(P),f=C.f,H=S.page.h,MX=
   const dw=P.ctrl==='marlin'?'G4 P500':'G4 P0.5',L=[`; Сызма Pro — ${title}`,'; перо поднято на всём пути','G21','G90',...C.up()];
   for(let k=0;k<loops;k++)for(const q of pts){L.push(`G0 X${MX(q[0])} Y${MY(q[1])}`);if(pts.length>1)L.push(dw);}
   return L;}
-function calInZone(P,pts){const L=checkLimits(P,[{pts}]);return!L.nBad;}
+function calInZone(P,pts){const R=machRot(P),L=R?inRot(()=>checkLimits(P,[{pts:pts.map(R.fwd)}])):checkLimits(P,[{pts}]);return!L.nBad;}
 $('#calBox').onclick=async()=>{const P=readParams(),r=calRect(),pts=[[r[0],r[1]],[r[2],r[1]],[r[2],r[3]],[r[0],r[3]]],ok=calInZone(P,pts);
   FLASH={r,until:performance.now()+3000,bad:!ok};requestFrame();
   if(!ok){toast(LIMIT_MSG+' Обвод не выполнен.','warn');return;}
-  const L=calMoveLines(P,pts.concat([pts[0]]),`обвод ${val('calWhat')==='art'?'рисунка':'листа'} ${Math.round(r[2]-r[0])}×${Math.round(r[3]-r[1])} мм`,Math.max(1,Math.min(5,Math.round(num('calLoops')))));
+  const calT=`обвод ${val('calWhat')==='art'?'рисунка':'листа'} ${Math.round(r[2]-r[0])}×${Math.round(r[3]-r[1])} мм`,calN=Math.max(1,Math.min(5,Math.round(num('calLoops')))),R=machRot(P);
+  const L=R?inRot(()=>calMoveLines(P,pts.concat([pts[0]]).map(R.fwd),calT+' · лист повёрнут на 90°',calN)):calMoveLines(P,pts.concat([pts[0]]),calT,calN);
   L.push('G0 X0 Y0 ; домой');
   if(MC.port&&!MC.run){mStream(L,'Обвод границ');}
   else{const okc=await copyText(L.join('\n'));toast(MC.run?'Станок занят печатью':`Станок не подключён — G-код обвода (${L.length} строк) ${okc?'скопирован':'готов'}. Каретка обойдёт углы с поднятым пером.`,MC.run?'warn':'');}};
