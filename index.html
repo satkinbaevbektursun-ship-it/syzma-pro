@@ -41,6 +41,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .mode.on{border-color:var(--holo);background:linear-gradient(135deg,rgba(var(--acc-rgb),.28),rgba(var(--acc2-rgb),.12));box-shadow:inset 0 0 22px rgba(var(--acc-rgb),.35),0 0 18px rgba(var(--acc-rgb),.35)}
 .mode.on small{color:var(--teal)}
 .mode:focus-visible{outline:1px solid var(--teal);outline-offset:2px}
+.frame-sw#btnRotate{background:none;text-transform:none}.frame-sw#btnRotate:hover{color:var(--holo);border-color:var(--edge-hi)}
 .frame-sw{display:flex;align-items:center;gap:8px;padding:0 12px;border:1px solid var(--edge);cursor:pointer;font:600 12px var(--f-mono);color:var(--dim);letter-spacing:.04em}
 .frame-sw input{appearance:none;-webkit-appearance:none;width:30px;height:16px;margin:0;border:1px solid var(--edge-hi);position:relative;flex:none;cursor:pointer}
 .frame-sw input::after{content:"";position:absolute;top:2px;left:2px;width:10px;height:10px;background:var(--dim);transition:left .15s,background .15s}
@@ -279,6 +280,7 @@ dialog::backdrop{background:rgba(0,4,6,.7);backdrop-filter:blur(4px)}
       <button type="button" class="mode" data-mode="lecture" role="radio" data-tip="Конспект: тетрадные строки, живой почерк, переносы, автоматическая разбивка длинного текста на страницы, лента страниц и пауза для смены листа."><b>✍ Лекция</b><small>тетрадь · почерк · страницы</small></button>
       <button type="button" class="mode" data-mode="art" role="radio" data-tip="Художественные стили (гравюра, скетч, аниме, тушь…), фото и скетчи, орнаменты, SVG и чертёжные элементы ГОСТ."><b>✦ Чертёж и творчество</b><small>стили · фото · ГОСТ</small></button>
       <button type="button" class="mode" data-mode="universal" role="radio" data-tip="Чистый холст без лишних панелей: текст, фигуры, лист — для быстрой одиночной работы."><b>◻ Универсальный</b><small>чистый холст</small></button>
+      <button type="button" class="frame-sw" id="btnRotate" data-name="Повернуть лист на 90°" data-key="O" data-tip="Повернуть лист на 90°: книжный ↔ альбомный. Страницы конспекта, текст лекции и G-код тоже станут горизонтальными — положите лист на стол так же.">⟳ <span id="rotLbl">Книжный</span></button>
       <label class="frame-sw" data-tip="Показывать чертёжную рамку и штамп. Выключите — они исчезнут с холста и из G-кода, лист освободится полностью."><input type="checkbox" id="frameQuick"><span>▣ Рамка и штамп</span></label>
     </nav>
     <div class="top-actions">
@@ -518,7 +520,7 @@ dialog::backdrop{background:rgba(0,4,6,.7);backdrop-filter:blur(4px)}
       </div>
     </details>
     <input type="hidden" id="appMode" value="art">
-    <div class="credit">Автор: Саткинбаев Бектурсун · v2.3.0</div>
+    <div class="credit">Автор: Саткинбаев Бектурсун · v2.4.0</div>
   </aside>
 
   <main class="stage panel">
@@ -2584,7 +2586,7 @@ document.addEventListener('keydown',e=>{
 const HOTKEYS=[
   ['Инструменты',[['Выделение и перемещение','V'],['Кисть / карандаш','B'],['Ластик (станок отключён)','E'],['Размер ластика','[ ]'],['Выйти из инструмента / снять выделение','Esc']]],
   ['Правка',[['Отменить','Ctrl+Z'],['Повторить','Ctrl+Y'],['Повторить','Ctrl+Shift+Z'],['Удалить объект или выделенную область','Delete'],['Дублировать объект','Shift+D'],['Повернуть на 90° (Shift — 15°)','R'],['Отразить по X / по Y','M / Shift+M'],['Объект в центр листа','C'],['Сдвиг объекта на 1 мм (Shift — 10 мм)','← ↑ → ↓']]],
-  ['Вид и холст',[['Масштаб к курсору','Колесо'],['Двигать лист','Средняя кнопка'],['Двигать лист','Space+ЛКМ'],['Выделить область','ЛКМ по пустому'],['Прокрутка по горизонтали / вертикали','Shift / Alt+Колесо'],['Приблизить / отдалить','+ / −'],['Вписать лист','F'],['Вписать зону станка','Shift+F'],['Вид 2D / 3D','3']]],
+  ['Вид и холст',[['Повернуть лист на 90°','O'],['Масштаб к курсору','Колесо'],['Двигать лист','Средняя кнопка'],['Двигать лист','Space+ЛКМ'],['Выделить область','ЛКМ по пустому'],['Прокрутка по горизонтали / вертикали','Shift / Alt+Колесо'],['Приблизить / отдалить','+ / −'],['Вписать лист','F'],['Вписать зону станка','Shift+F'],['Вид 2D / 3D','3']]],
   ['Симуляция и G-код',[['Пуск / пауза симуляции','Space'],['Сброс симуляции','Shift+Space'],['Сохранить G-код','Ctrl+S'],['Сохранить все страницы конспекта','Ctrl+Shift+S'],['Копировать G-код','Ctrl+Shift+C'],['Страница конспекта назад / вперёд','PgUp / PgDn']]],
   ['Станок (когда подключён)',[['Движение вверх / вниз','W / S'],['Движение влево / вправо','A / D'],['Перо вверх / вниз по Z','Q / E'],['Мелкий шаг (1 мм, Z 0.1 мм)','Shift']]],
   ['Окна',[['Горячие клавиши','?'],['Оформление','T'],['Мой почерк','H']]]];
@@ -2638,7 +2640,11 @@ function saveHand(){try{localStorage.setItem(LS_HAND,JSON.stringify(HAND));}catc
 function updateHandCount(){const n=Object.keys(HAND).length;$('#handCount').textContent=n?`Мой почерк: оцифровано символов — ${n}. Остальные берутся из встроенного шрифта.`:'Мой почерк пока пуст — откройте редактор «✎ Мой почерк» и нарисуйте буквы.';}
 
 /* ================= ЛИСТ ================= */
-function syncPageSel(){const k=`${S.page.w}x${S.page.h}`;for(const id of['pageSel','gFormat','nbFormat']){const sel=$('#'+id);sel.value=[...sel.options].some(o=>o.value===k)?k:'custom';}$('#pw').value=S.page.w;$('#ph').value=S.page.h;}
+const isLand=()=>S.page.w>S.page.h;
+const pageOrient=(w,h,land=isLand())=>land===(w>h)||w===h?{w,h}:{w:h,h:w};   // формат в текущей ориентации листа
+const pageKey=(w,h)=>`${Math.min(w,h)}x${Math.max(w,h)}`;               // формат без учёта поворота
+function syncPageSel(){const k=`${S.page.w}x${S.page.h}`,kr=`${S.page.h}x${S.page.w}`;for(const id of['pageSel','gFormat','nbFormat']){const sel=$('#'+id),has=v=>[...sel.options].some(o=>o.value===v);sel.value=has(k)?k:has(kr)?kr:'custom';}
+  const rl=$('#rotLbl');if(rl)rl.textContent=isLand()?'Альбомный':'Книжный';$('#pw').value=S.page.w;$('#ph').value=S.page.h;}
 /* ---------- Умный конспект: страницы, пресеты, пример ---------- */
 function updateNbNav(){const nb=PLAN&&PLAN.nb;$('#nbPageLbl').textContent=nb?`Страница ${nb.page+1} / ${nb.pages}`:'Страница 1 / 1';$('#nbPrev').disabled=!nb||nb.page<=0;$('#nbNext').disabled=!nb||nb.page>=nb.pages-1;}
 function syncNbRows(){$('#nbBody').hidden=!chk('nbOn');const cells=val('nbPaper')==='cell5';const st=$('#nbStep');if(st)st.closest('.ctl').hidden=!cells;}
@@ -2647,9 +2653,9 @@ $('#nbNext').onclick=()=>{if(PLAN&&PLAN.nb&&S.nbPage<PLAN.nb.pages-1){S.nbPage++
 $('#nbCopyAll').onclick=async()=>{const L=allPagesGcode();if(!L)return;toast(await copyText(L.join('\n'))?`Скопировано ${L.length.toLocaleString('ru')} строк — все страницы с паузами M0`:'Не удалось скопировать','warn');};
 $('#nbSaveAll').onclick=()=>{const L=allPagesGcode();if(!L)return;saveFile(`конспект_${new Date().toISOString().slice(0,10)}.gcode`,L.join('\n')+'\n');};
 $('#nbFormat').addEventListener('change',e=>{if(e.target.value==='custom'){$('#left details:has(#pageSel)')?.setAttribute('open','');return;}
-  const[w,h]=e.target.value.split('x').map(Number);S.page={w,h};S.nbPage=0;syncPageSel();fit();scheduleRebuild();});
+  const[w,h]=e.target.value.split('x').map(Number);S.page=pageOrient(w,h);S.nbPage=0;syncPageSel();fit();scheduleRebuild();});
 ['nbOn','nbPaper'].forEach(id=>$('#'+id).addEventListener('change',()=>{syncNbRows();S.nbPage=0;
-  if(id==='nbOn'&&chk('nbOn')&&!['165x205','148x210'].includes(`${S.page.w}x${S.page.h}`)){S.page={w:165,h:205};syncPageSel();}fit();}));
+  if(id==='nbOn'&&chk('nbOn')&&!['165x205','148x210'].includes(pageKey(S.page.w,S.page.h))){S.page=pageOrient(165,205);syncPageSel();}fit();}));
 const PRESETS={
   neat:{jitter:.05,slantVar:1.5,baseVar:.1,sizeVar:3,pressVar:15,tiltProb:3,tiltDeg:4,lineSlope:.2,fatigue:0,fixRate:0},
   normal:{jitter:.12,slantVar:3,baseVar:.3,sizeVar:6,pressVar:30,tiltProb:12,tiltDeg:7,lineSlope:.5,fatigue:30,fixRate:2},
@@ -2721,8 +2727,18 @@ function fitTextToFrame(){
   const maxW=S.page.w-35,tw=$('#textW');if(num('textW')>maxW){tw.value=Math.max(+tw.min,Math.floor(maxW));syncRange(tw);}
 }
 $('#gFormat').addEventListener('change',e=>{if(e.target.value==='custom'){$('#left details:has(#pageSel)')?.setAttribute('open','');return;}
-  const[w,h]=e.target.value.split('x').map(Number);S.page={w,h};syncPageSel();if(chk('gostOn'))fitTextToFrame();fit();scheduleRebuild();});
+  const[w,h]=e.target.value.split('x').map(Number);S.page=pageOrient(w,h);syncPageSel();if(chk('gostOn'))fitTextToFrame();fit();scheduleRebuild();});
 ['gostOn','gStamp','gLine'].forEach(id=>$('#'+id).addEventListener('change',()=>{syncGostRows();if(id==='gostOn'&&chk('gostOn'))fitTextToFrame();}));
+// Поворот листа на 90°: книжный ↔ альбомный. Объекты остаются на тех же местах листа (в долях), текст переносится по новой ширине
+function rotatePage(){const o=S.page,n={w:o.h,h:o.w},kx=n.w/o.w,ky=n.h/o.h;
+  for(const ob of S.objects){if(typeof ob.x==='number')ob.x=+(ob.x*kx).toFixed(1);if(typeof ob.y==='number')ob.y=+(ob.y*ky).toFixed(1);if(ob.type==='text'&&typeof ob.w==='number')ob.w=Math.round(ob.w*kx);}
+  const tw=$('#textW');if(tw){tw.value=Math.max(+tw.min||30,Math.min(+tw.max||600,Math.round(num('textW')*kx)));syncRange(tw);}
+  S.page=n;S.nbPage=0;syncPageSel();if(chk('gostOn'))fitTextToFrame();fit();scheduleRebuild();
+  toast(isLand()?`Лист альбомный ${n.w}×${n.h} мм — положите его на стол горизонтально`:`Лист книжный ${n.w}×${n.h} мм`);}
+$('#btnRotate').onclick=rotatePage;
+document.addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||e.repeat)return;if(e.target.closest('input,textarea,select,dialog,[contenteditable]'))return;
+  if(e.code==='KeyO'){e.preventDefault();rotatePage();}});
+setTimeout(syncPageSel,0);
 $('#pageSel').addEventListener('change',e=>{if(e.target.value==='custom')return;const[w,h]=e.target.value.split('x').map(Number);S.page={w,h};syncPageSel();if(chk('gostOn'))fitTextToFrame();fit();scheduleRebuild();});
 ['pw','ph'].forEach(id=>$('#'+id).addEventListener('change',()=>{S.page={w:Math.max(20,num('pw')),h:Math.max(20,num('ph'))};syncPageSel();fit();scheduleRebuild();}));
 function syncPenRows(){const p=val('penCtl');$$('[data-pen]').forEach(el=>{el.hidden=!el.dataset.pen.split(' ').includes(p);});}
@@ -2863,7 +2879,7 @@ function applyModeUI(m){if(!MODE_NAMES[m])m='art';$('#appMode').value=m;
 function setMode(m){
   if(m==='lecture'){$('#nbOn').checked=true;$('#nbRibbon').checked=true;$('#live').checked=true;$('#gostOn').checked=false;
     const t=$('#text').value.trim();if(!t||t.startsWith('Привет! Это пишет'))$('#text').value=SAMPLE_LECTURE;
-    if(!['165x205','148x210','210x297'].includes(`${S.page.w}x${S.page.h}`))S.page={w:165,h:205};S.nbPage=0;
+    if(!['165x205','148x210','210x297'].includes(pageKey(S.page.w,S.page.h)))S.page=pageOrient(165,205);S.nbPage=0;
     $('#nbOn').closest('details').open=true;}
   else if(m==='art'){$('#nbOn').checked=false;$('#gostOn').checked=true;$('#dropZone').closest('details').open=true;}
   else{$('#nbOn').checked=false;$('#gostOn').checked=false;}
