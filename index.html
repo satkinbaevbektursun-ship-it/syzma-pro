@@ -244,6 +244,8 @@ kbd{display:inline-block;min-width:18px;padding:1px 5px;font:600 10.5px/16px var
 .zm-info:empty{display:none}.zm-info b{color:var(--holo)}.zm-info .bad{color:#ff5c7a}.zm-info .ok{color:var(--teal)}
 .zm-stats{font:12px/1.7 var(--f-mono);background:rgba(0,0,0,.25);border:1px solid var(--edge,#1d4a52);padding:8px 10px;margin:8px 0;text-align:left}
 .zm-stats .bad{color:#ff5c7a}.zm-stats .ok{color:var(--teal)}
+.ext-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 6px;padding:6px 8px;border:1px solid var(--edge-hi);background:rgba(var(--acc-rgb),.08);font:12px var(--f-mono);color:var(--holo)}
+.ext-bar[hidden]{display:none}.ext-bar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 dialog.dlg{background:rgba(var(--panel-rgb),.97);color:var(--text);border:1px solid var(--edge-hi);padding:16px;width:min(720px,94vw);max-height:92vh;overflow:auto;box-shadow:0 0 40px rgba(var(--acc-rgb),.2)}
 dialog::backdrop{background:rgba(0,4,6,.7);backdrop-filter:blur(4px)}
 .dlg-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
@@ -520,7 +522,7 @@ dialog::backdrop{background:rgba(0,4,6,.7);backdrop-filter:blur(4px)}
       </div>
     </details>
     <input type="hidden" id="appMode" value="art">
-    <div class="credit">Автор: Саткинбаев Бектурсун · v2.5.0</div>
+    <div class="credit">Автор: Саткинбаев Бектурсун · v2.6.0</div>
   </aside>
 
   <main class="stage panel">
@@ -595,9 +597,12 @@ dialog::backdrop{background:rgba(0,4,6,.7);backdrop-filter:blur(4px)}
     <div class="codehead"><b>ПРЕДПРОСМОТР</b><span id="codeInfo">—</span>
       <button class="btn" id="btnCopy" data-tip="Скопировать весь G-код в буфер обмена.">⧉ Копировать</button>
       <button class="btn" id="btnSave" data-tip="Сохранить файл .gcode (в версии для Windows и в обычном браузере).">⤓ .gcode</button>
+      <button class="btn" id="btnOpenG" data-tip="Открыть готовую программу для ЧПУ: .nc, .tap, .gcode, .cnc, .txt, .mpf. Её можно посмотреть, просимулировать и отправить на станок. Файл можно и перетащить на холст.">📂 Открыть</button>
+      <input type="file" id="gOpenIn" accept=".nc,.tap,.gcode,.gco,.g,.ngc,.cnc,.txt,.mpf" hidden>
       <button class="btn" id="btnZFile" data-tip="Постпроцессор: открыть готовый G-код (например, из GRBL-Plotter), отразить ось Z по выбранному режиму «Зеркало Z», проверить и сохранить или отправить на станок.">⇅ Z в файле</button>
       <input type="file" id="zFileIn" accept=".nc,.gcode,.ngc,.tap,.txt,.cnc" hidden>
     </div>
+    <div class="ext-bar" id="extBar" hidden><span id="extName"></span><button class="btn" id="extClose" data-tip="Закрыть файл и вернуться к своему рисунку.">✕ Закрыть файл</button></div>
     <div class="code" id="code" tabindex="0" aria-label="G-код"><div id="codeSpacer"><div id="codeView"></div></div></div>
     <label class="chk" data-tip="Во время симуляции и отправки прокручивать код к текущей строке. Щелчок по строке перематывает симуляцию к ней."><input type="checkbox" id="follow" checked> Следить за текущей строкой</label>
     <div class="scroll">
@@ -1995,7 +2000,63 @@ function collectStrokes(P,page){
   if(P.gostOn&&!P.nbOn)pushAll(all,gostStrokes(P,mulberry32(((P.seed>>>0)||1)+7919)));
   return applyEdits(all,page);
 }
+/* ================= ИМПОРТ ГОТОВОГО G-КОДА (.nc .tap .gcode .cnc .txt .mpf) =================
+   Файл отправляется на станок без изменений. Для просмотра движения переводятся в координаты листа
+   с учётом нуля, разворота осей и поворота листа на станке — видно, где программа ляжет на бумагу. */
+const GEXT=/\.(nc|tap|gcode|gco|g|ngc|cnc|txt|mpf)$/i;
+function machToSheet(P){const R=machRot(P),W=R?S.page.h:S.page.w,H=R?S.page.w:S.page.h;
+  return(X,Y)=>{const mx=P.invX?-X:X,my=P.invY?-Y:Y,x=P.flipX?mx+W+P.sheetX:mx-P.sheetX,y0=my-P.sheetY,y=P.flipY?H-y0:y0;return R?R.inv([x,y]):[x,y];};}
+function parseGcodeMoves(lines,P){
+  const T=machToSheet(P),num=v=>+v;let zs=[],hasM=false;
+  for(const l of lines){const u=splitComment(l)[0].toUpperCase();const m=/Z\s*([+-]?(?:\d+\.?\d*|\.\d+))/.exec(u);if(m&&!/G91|G92/.test(u))zs.push(+m[1]);if(/M0*[35](?!\d)/.test(u))hasM=true;}
+  const hasZ=zs.length>1&&Math.max(...zs)-Math.min(...zs)>1e-3,mid=hasZ?(Math.max(...zs)+Math.min(...zs))/2:0;
+  let X=0,Y=0,Z=hasZ?Math.max(...zs):0,abs=true,k=1,mode=0,F=P.feed,laser=false,drawLen=0,travLen=0,lifts=0,wasDown=false;
+  const moves=[],strokes=[];let cur=null,[cx,cy]=T(0,0);
+  const isDown=()=>hasZ?Z<mid:hasM?laser:mode!==0;
+  const seg=(nx,ny,nz,i)=>{const[sx,sy]=T(nx,ny),d=Math.hypot(sx-cx,sy-cy),dz=Math.abs(nz-Z);Z=nz;const dn=isDown();
+    if(dn&&!wasDown)lifts++;wasDown=dn;
+    if(d<1e-6){if(dz>0)moves.push({x0:cx,y0:cy,x1:cx,y1:cy,down:dn,z:1,dur:dz/Math.max(1,mode===0?P.travel:F)*60,line:i,p:.6});return;}
+    const v=mode===0||!dn?(mode===0?P.travel:F):F;moves.push({x0:cx,y0:cy,x1:sx,y1:sy,down:dn,z:0,dur:Math.hypot(d,dz)/Math.max(1,v)*60,line:i,p:.6});
+    if(dn){drawLen+=d;if(!cur){cur={pts:[[cx,cy]],p:.6};strokes.push(cur);}cur.pts.push([sx,sy]);}else{travLen+=d;cur=null;}
+    cx=sx;cy=sy;X=nx;Y=ny;};
+  lines.forEach((l,i)=>{let u=splitComment(l)[0].toUpperCase().replace(/^\s*N\d+\s*/,'');if(!u.trim()||/^\s*[$%]/.test(u))return;
+    const w={};let gs=[];for(const m of u.matchAll(/([A-Z])\s*([+-]?(?:\d+\.?\d*|\.\d+))/g)){if(m[1]==='G')gs.push(+m[2]);else if(m[1]==='M'){const mm=+m[2];if(mm===3||mm===4)laser=true;if(mm===5)laser=false;}else w[m[1]]=num(m[2]);}
+    let dwell=false,setPos=false;for(const g of gs){if(g===0||g===1||g===2||g===3)mode=g;else if(g===90)abs=true;else if(g===91)abs=false;else if(g===20)k=25.4;else if(g===21)k=1;else if(g===4)dwell=true;else if(g===92)setPos=true;else if(g===28){}}
+    if('F'in w)F=w.F*k;
+    if(dwell){const t=w.P!=null?(P.ctrl==='marlin'?w.P/1000:w.P):(w.S||0);moves.push({x0:cx,y0:cy,x1:cx,y1:cy,down:isDown(),z:1,dur:t,line:i,p:.6});return;}
+    if(setPos)return;
+    if(!('X'in w||'Y'in w||'Z'in w))return;
+    const nx='X'in w?(abs?w.X*k:X+w.X*k):X,ny='Y'in w?(abs?w.Y*k:Y+w.Y*k):Y,nz='Z'in w?(abs?w.Z*k:Z+w.Z*k):Z;
+    if((mode===2||mode===3)&&('I'in w||'J'in w||'R'in w)){   // дуга: разбить на короткие отрезки для просмотра
+      let ox,oy;if('R'in w){const r=w.R*k,dx=nx-X,dy=ny-Y,q=Math.hypot(dx,dy)/2,h=Math.sqrt(Math.max(0,r*r-q*q)),sg=(mode===2)===(r>0)?-1:1;ox=X+dx/2-sg*h*dy/(2*q||1);oy=Y+dy/2+sg*h*dx/(2*q||1);}
+      else{ox=X+(w.I||0)*k;oy=Y+(w.J||0)*k;}
+      const r=Math.hypot(X-ox,Y-oy);let a0=Math.atan2(Y-oy,X-ox),a1=Math.atan2(ny-oy,nx-ox);
+      if(mode===2){if(a1>=a0)a1-=2*Math.PI;}else if(a1<=a0)a1+=2*Math.PI;
+      const n=Math.max(2,Math.ceil(Math.abs(a1-a0)*r/.5)),z0=Z;
+      for(let t=1;t<=n;t++){const a=a0+(a1-a0)*t/n;seg(ox+r*Math.cos(a),oy+r*Math.sin(a),z0+(nz-z0)*t/n,i);}
+      return;}
+    seg(nx,ny,nz,i);});
+  return{moves,strokes,drawLen,travLen,lifts,hasZ,mid};}
+function buildExtPlan(){const t0=performance.now(),P=readParams(),lines=S.extG.lines;
+  const G=parseGcodeMoves(lines,P),n=G.moves.length,start=new Float64Array(n+1);for(let i=0;i<n;i++)start[i+1]=start[i]+G.moves[i].dur;
+  const paths=Array.from({length:BUCKETS},()=>new Path2D()),has=new Array(BUCKETS).fill(false),travel=new Path2D(),b=bucketOf(.6);
+  for(const s of G.strokes){has[b]=true;paths[b].moveTo(s.pts[0][0],s.pts[0][1]);for(let i=1;i<s.pts.length;i++)paths[b].lineTo(s.pts[i][0],s.pts[i][1]);}
+  for(const m of G.moves)if(!m.down&&!m.z){travel.moveTo(m.x0,m.y0);travel.lineTo(m.x1,m.y1);}
+  const lim=checkLimits(P,G.strokes),T=machToSheet(P),h=T(0,0),ax=T(1,0),ay=T(0,1);
+  PLAN={P,ext:true,strokes:G.strokes,lines:lim.danger&&P.limitBlock?blockedLines(lim):lines.slice(),blocked:lim.danger&&P.limitBlock,moves:G.moves,drawLen:G.drawLen,travLen:G.travLen,lifts:G.lifts,
+    home:h,axes:[ax,ay],start,total:start[n],paths,has,travel,ms:performance.now()-t0,msGeo:0,msOpt:0,nb:null,lim,ribbon:null};
+  SIM.t=0;SIM.playing=false;SIM.idx=0;curLine=-1;updatePlayBtn();updateStats();updateNbNav();updateLimitWarn();renderCode();dirty.base=true;requestFrame();
+  $('#extBar').hidden=false;$('#extName').textContent=`📂 ${S.extG.name} · ${lines.length.toLocaleString('ru')} строк${G.hasZ?'':' · без оси Z'}`;}
+async function openGcodeFile(file){if(!file)return;
+  if(file.size>40*1024*1024){toast('Файл больше 40 МБ — слишком большой для просмотра','warn');return;}
+  const text=decodeGcodeFile(await file.arrayBuffer()),lines=text.split(/\r?\n/);while(lines.length&&!lines[lines.length-1].trim())lines.pop();
+  if(!lines.some(l=>/[GXY]\s*[+-]?\d/i.test(splitComment(l)[0]))){toast(`В файле ${file.name} не найден G-код`,'warn');return;}
+  S.extG={name:file.name,lines};buildPlan();fitPlan();toast(`Открыт ${file.name}: ${lines.length.toLocaleString('ru')} строк. Проверьте положение на листе и нажмите «Печать».`);}
+function fitPlan(){fit();}
+function closeGcodeFile(){S.extG=null;$('#extBar').hidden=true;buildPlan();toast('Файл закрыт — снова ваш рисунок');}
+
 function buildPlan(){
+  if(S.extG)return buildExtPlan();
   const t0=performance.now(),P=readParams();
   NB_INFO=null;S.nbPage=Math.max(0,S.nbPage||0);
   let all=collectStrokes(P,S.nbPage);
@@ -2128,7 +2189,7 @@ function drawBase(){
 /* Рамка выделения с ручками: углы — масштаб, кружок сверху — поворот (экранные координаты) */
 let HANDLES=[];
 function drawSelection(c){
-  HANDLES=[];const o=selObj();if(!o||!o._bb||SIM.playing)return;
+  HANDLES=[];const o=selObj();if(!o||!o._bb||SIM.playing||(PLAN&&PLAN.ext))return;
   c.setTransform(DPR,0,0,DPR,0,0);c.lineWidth=1;
   if(o.type==='text'){if(PLAN&&PLAN.nb)return;const[a,b,cc,d]=o._bb,p1=toScr([a-2,b-2]),p2=toScr([cc+2,d+2]);c.setLineDash([5,4]);c.strokeStyle=TB(.75);c.strokeRect(p1[0],p1[1],p2[0]-p1[0],p2[1]-p1[1]);c.setLineDash([]);return;}
   const ub=unitBB(o),pu=2/Math.max(o.size,1),f=o.type==='image'?([u,v])=>[o.x+u*o.size,o.y+v*o.size]:xfFn(o);
@@ -2306,6 +2367,9 @@ function zfRefresh(){const mode=val('zfMode'),zref=num('zfRef');$('#zfRefWrap').
   const up=mode==='off'?1:-1,st=zStats(ZF.out,up);
   $('#zfAfter').innerHTML=`<b>Станет</b> · изменено Z: ${r.changed}<br>`+zStatsHtml(st,up,mode,zref);
   $('#zfSend').disabled=!!st.unsafe;}
+$('#btnOpenG').onclick=()=>$('#gOpenIn').click();
+$('#gOpenIn').onchange=e=>{const f=e.target.files[0];e.target.value='';openGcodeFile(f);};
+$('#extClose').onclick=closeGcodeFile;
 $('#btnZFile').onclick=()=>$('#zFileIn').click();
 $('#zFileIn').onchange=async e=>{const file=e.target.files[0];e.target.value='';if(!file)return;
   const text=decodeGcodeFile(await file.arrayBuffer());ZF.name=file.name;ZF.src=text.split(/\r?\n/);
@@ -2316,7 +2380,7 @@ $('#zfClose').onclick=()=>$('#zfDlg').close();
 $('#zfSave').onclick=()=>{const base=ZF.name.replace(/\.[^.]+$/,'')||'gcode',mode=val('zfMode');
   saveFile(`${base}_зеркалоZ_${mode==='a'?'A':mode==='b'?'B':'0'}.nc`,ZF.out.join('\n')+'\n');};
 $('#zfSend').onclick=()=>{$('#zfDlg').close();mStream(ZF.out,ZF.name,{mode:val('zfMode'),zref:num('zfRef')});};
-$('#btnSave').onclick=()=>{if(guard())saveFile(`плоттер_${new Date().toISOString().slice(0,10)}.gcode`,PLAN.lines.join('\n')+'\n');};
+$('#btnSave').onclick=()=>{if(guard())saveFile(PLAN&&PLAN.ext?S.extG.name:`плоттер_${new Date().toISOString().slice(0,10)}.gcode`,PLAN.lines.join('\n')+'\n');};
 
 /* ================= ОБЪЕКТЫ ================= */
 function renderObjList(){
@@ -2473,6 +2537,7 @@ $('#toneIn').addEventListener('change',e=>{const f=e.target.files[0];e.target.va
   const over=on=>e=>{e.preventDefault();dz.classList.toggle('over',on);};
   for(const el of[dz,vp]){el.addEventListener('dragover',over(true));el.addEventListener('dragleave',over(false));
     el.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('over');const f=[...(e.dataTransfer?.files||[])][0];if(!f)return;
+      if(GEXT.test(f.name)){openGcodeFile(f);return;}
       if(/\.svg$/i.test(f.name)||f.type==='image/svg+xml')f.text().then(t=>{try{importSVG(t,f.name);}catch(err){toast('SVG не прочитан: '+err.message,'warn');}});else importImage(f);});}})();
 
 /* ================= ВЗАИМОДЕЙСТВИЕ С ХОЛСТОМ ================= */
@@ -2840,9 +2905,9 @@ async function manual(cmds){if(!MC.port||MC.run)return;for(const c of cmds){mlog
 async function mStream(lines,label,zOpt){
   if(!MC.port){toast('Сначала подключите станок','warn');return;}if(MC.run)return;
   const own=!Array.isArray(lines);if(own){if(!guard())return;lines=PLAN.lines;}
-  {const P=readParams(),mode=zOpt?zOpt.mode:(P.pen==='z'?P.zMirror:'off'),zref=zOpt?zOpt.zref:P.zRef;
+  {const P=readParams(),mode=zOpt?zOpt.mode:(own&&PLAN&&PLAN.ext?'off':(P.pen==='z'?P.zMirror:'off')),zref=zOpt?zOpt.zref:P.zRef;
    if(!await zCheckDialog(lines,mode,zref,label?`Проверка Z: ${label}`:null)){mlog('Запуск отменён на проверке оси Z','err');return;}}
-  const list=[];lines.forEach((l,i)=>{const c=l.replace(/;.*$/,'').replace(/\(.*?\)/g,'').trim();if(c)list.push([c,i]);});
+  const list=[];lines.forEach((l,i)=>{const c=l.replace(/;.*$/,'').replace(/\(.*?\)/g,'').trim();if(c&&!/^%/.test(c)&&!/^O\d+\s*$/i.test(c))list.push([c,i]);});   // % и номер программы O1234 станку не нужны
   const pagesTotal=list.filter(([c])=>/^M0\b/i.test(c)).length+1;let pageNo=0;
   const fast=P_ctrl()==='grbl'&&chk('fastStream');
   MC.run=true;MC.pause=false;mUI();mlog(`▶ ${label||'Отправка'}: ${list.length} команд${fast?' · быстрый поток (буфер '+RX_BUF+' байт)':''}`,'ok');const t0=performance.now();
